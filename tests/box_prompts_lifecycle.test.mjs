@@ -601,6 +601,48 @@ test('a newer queued request supersedes older results even when they arrive last
  const h=harness();connectAnalysis(h);const old=await h.queue(),latest=await h.queue();await h.deliver(latest,'Latest result');await h.deliver(old,'Old result');
  assert.equal(h.state.boxes[0].promptData.prompt,'Latest result');assert.equal(h.field('red-1').value,'Latest result');h.node.onRemoved();
 });
+test('a rejected retry still allows the accepted analysis to save to the same card',async t=>{
+ let attempts=0;
+ const h=harness({queuePrompt:async()=>{
+  if(++attempts===1)return {prompt_id:'accepted'};
+  throw Error('Queue failed');
+ }});
+ t.after(()=>h.node.onRemoved());
+ connectAnalysis(h);
+ const accepted=await h.queue();
+ await assert.rejects(h.queue(),/Queue failed/);
+ await h.deliver(accepted,'Accepted result');
+ assert.equal(h.state.boxes[0].promptData?.prompt,'Accepted result');
+ assert.equal(h.field('red-1').value,'Accepted result');
+});
+test('a retry without a prompt_id does not replace the accepted analysis',async t=>{
+ let attempts=0;
+ const h=harness({queuePrompt:async()=>++attempts===1?{prompt_id:'accepted'}:{prompt_id:''}});
+ t.after(()=>h.node.onRemoved());
+ connectAnalysis(h);
+ const accepted=await h.queue();
+ assert.equal(await h.queue(),'');
+ await h.deliver(accepted,'Accepted result');
+ assert.equal(h.state.boxes[0].promptData?.prompt,'Accepted result');
+ assert.equal(h.field('red-1').value,'Accepted result');
+});
+test('a late acknowledgement for an older submission cannot supersede a newer accepted retry',async t=>{
+ let resolveOld, resolveRetry, attempts=0;
+ const oldReply=new Promise(resolve=>{resolveOld=resolve;});
+ const retryReply=new Promise(resolve=>{resolveRetry=resolve;});
+ const h=harness({queuePrompt:()=>++attempts===1?oldReply:retryReply});
+ t.after(()=>h.node.onRemoved());
+ connectAnalysis(h);
+ const old=h.queue(),retry=h.queue();
+ resolveRetry({prompt_id:'retry'});
+ const accepted=await retry;
+ resolveOld({prompt_id:'old'});
+ await h.deliver(await old,'Old result');
+ assert.equal(h.state.boxes[0].promptData,undefined);
+ await h.deliver(accepted,'Retry result');
+ assert.equal(h.state.boxes[0].promptData?.prompt,'Retry result');
+ assert.equal(h.field('red-1').value,'Retry result');
+});
 test('results arriving before the HTTP queue reply still match the returned prompt_id',async()=>{
  let resolve;const reply=new Promise(r=>resolve=r),h=harness({queuePrompt:()=>reply});connectAnalysis(h);const queued=h.queue();
  h.executionApi.dispatchEvent(Object.assign(new Event('executed'),{detail:{prompt_id:'early',node:'20',output:{moss_external_text:[{canvas:'10',box:'red-1',link:'30',text:'Early result'}]}}}));

@@ -124,22 +124,27 @@ export function installAnalysisRequests(app,api,events=globalThis.document){
         for(const item of externalBindings(node).items.filter(a=>a.analysis&&!a.error)){
           try{
             const state=capture(node,item);if(!queuedMatches(payload.output,node,item,state))throw Error('changed');
-            for(const old of all())if(old.item.canvas===item.canvas&&old.item.box===item.box)old.invalid=true;
             request.tickets.push({node,item,state,root,workflow:workflow(),invalid:false,done:false});delete node.__mossAnalysisNotice;
             prompters.add(node);for(const widget of state.watchedWidgets)watchWidget(widget);
           }catch{node.__mossAnalysisNotice='stale';}
         }
       }
     }
+    // Capture only older tickets so an out-of-order reply cannot cancel a later submission.
+    const previous=request.tickets.length?all():[];
     if(request.tickets.length){watch(root);submitting.add(request);}
     try{
       const response=await original.call(this,number,payload,...args);
-      if(request.tickets.some(ticket=>!ticket.invalid)&&typeof response?.prompt_id==='string'){
-        requests.set(response.prompt_id,request);
-        const finished=request.finished.find(e=>e.prompt_id===response.prompt_id);
+      const promptId=response?.prompt_id,tickets=request.tickets.filter(ticket=>!ticket.invalid);
+      if(tickets.length&&typeof promptId==='string'&&promptId){
+        for(const old of previous){
+          if(tickets.some(({item})=>old.item.canvas===item.canvas&&old.item.box===item.box))old.invalid=true;
+        }
+        requests.set(promptId,request);
+        const finished=request.finished.find(e=>e.prompt_id===promptId);
         if(finished&&finished.type!=='execution_success')for(const ticket of request.tickets)ticket.invalid=true;
-        for(const detail of request.early)if(detail.prompt_id===response.prompt_id)receive(detail);
-        if(finished)requests.delete(response.prompt_id);
+        for(const detail of request.early)if(detail.prompt_id===promptId)receive(detail);
+        if(finished)requests.delete(promptId);
       }
       return response;
     }finally{submitting.delete(request);}
