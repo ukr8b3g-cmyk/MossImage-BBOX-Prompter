@@ -1,14 +1,13 @@
-import {origin,externalBindings} from './external_text.mjs?v=20261104-safety1';
-import {analysisGraph,cropBounds,kind} from './reference_analysis_graph.mjs?v=20261103-analysis1';
+import {externalBindings} from './external_text.mjs?v=20261104-safety1';
+import {graphInputs} from './graph_inputs.mjs?v=20261115-perf1';
+import {analysisGraph,analysisSources,cropBounds,kind} from './reference_analysis_graph.mjs?v=20261130-analyze-before-run2';
 
-const input=(n,k)=>n.inputs?.find(i=>i.name===k);
 const messages={
  E_BRANCH_MISSING:['Connect the analysis subgraph','解析サブグラフを接続してください'],
  E_BRANCH_AMBIGUOUS:['Use one analysis branch per Canvas','Canvasごとの解析枝を1つにしてください'],
  E_BRANCH_UNSAFE:['Check the analysis connections and settings','解析の接続・設定を確認してください'],
  E_CORE_CONTRACT:['Unsupported frontend or node version','未対応のフロントエンド・ノードです'],
- E_ANALYSIS_DISABLED:['Turn on the analysis Switch','解析SwitchをONにしてください'],
- E_SOURCE_IMAGE:['Connect the same Load Image to Canvas and Crop','同じLoad ImageをCanvasとCropに接続してください'],
+ E_SOURCE_IMAGE:['Select a reference image in Load Image and connect it to Canvas and the analysis node','Load Imageで参照画像を選び、Canvasと解析ノードに接続してください'],
  E_EXTERNAL_SIZE:['External dimensions are unsupported for analysis','外部寸法の接続中は解析できません'],
  E_ENCODER:['Use the supported MOSS text encoder','対応するMOSSテキストエンコーダーを選択してください'],
  E_EXTERNAL_TEXT:['Disconnect external text before analysis','外部テキストの接続中は解析できません'],
@@ -26,18 +25,21 @@ const messages={
 const message=(e,ja)=>messages[e?.message]?.[ja?1:0]|| (ja?'解析を開始できません。接続を確認してください':'Cannot analyze. Check the connections.');
 let active=null;
 
-export function targetContext(canvas,id){
+export function targetContext(canvas,id,view=graphInputs(canvas.graph)){
   const graph=canvas.graph,editor=canvas.__mossBoxEditor;
   if(!graph||graph.getNodeById(canvas.id)!==canvas||!editor)throw Error('E_RESULT_STALE');
   const matches=editor.read().boxes.filter(b=>b.id===id);
   if(matches.length!==1)throw Error('E_BOX_ID');
   const box=matches[0],prompts=new Set();
-  for(const e of graph._nodes||[])if(kind(e)==='MOSSFromKrea2'&&origin(graph,input(e,'framing_data'))===canvas){
-    const p=origin(graph,input(e,'prompt_ui_data'));if(p)prompts.add(p);
+  for(const entry of view.entries){
+    if(kind(entry.node)!=='MOSSFromKrea2'||view.source(entry,'framing_data')?.node!==canvas)continue;
+    const prompter=view.source(entry,'prompt_ui_data')?.node;
+    if(kind(prompter)==='MOSSSharedPrompter')prompts.add(prompter);
   }
-  for(const p of graph._nodes||[])if(kind(p)==='MOSSSharedPrompter'){
-    const b=externalBindings(p);
-    if((b.error&&b.connected)||b.items.some(i=>i.canvas===canvas&&i.box===id))throw Error('E_EXTERNAL_TEXT');
+  for(const prompter of prompts){
+    const binding=externalBindings(prompter,view);
+    if((binding.error&&binding.connected&&!binding.analysisConfigured)||
+      binding.items.some(item=>!item.analysis&&item.canvas===canvas&&item.box===id))throw Error('E_EXTERNAL_TEXT');
   }
   let effective=box.promptData;
   if(!effective){
@@ -48,8 +50,8 @@ export function targetContext(canvas,id){
   if(!['character','object','obj'].includes(effective.type))throw Error('E_BOX_ID');
   return {graph,canvas,box,effective,type:effective.type==='obj'?'object':effective.type};
 }
-function capture(canvas,id){
-  const c=targetContext(canvas,id),branch=analysisGraph(c.graph,canvas,id,c.type);
+function capture(canvas,id,view=graphInputs(canvas.graph),sources=analysisSources(view,canvas)){
+  const c=targetContext(canvas,id,view),branch=analysisGraph(view,canvas,id,c.type,sources);
   const fingerprint=structuredClone(branch.output);
   // Other boxes and non-analysis settings are not analysis inputs.
   for(const n of Object.values(fingerprint))if(n.class_type==='MOSSSharedCanvas'){
@@ -57,8 +59,21 @@ function capture(canvas,id){
   }
   return {...c,branch,signature:JSON.stringify([fingerprint,[c.box.x1,c.box.y1,c.box.x2,c.box.y2],c.type,c.effective.prompt??''])};
 }
-export function analysisStatus(canvas,id,language='en'){
-  try{capture(canvas,id);return {enabled:true,reason:''};}catch(e){return {enabled:false,reason:message(e,language==='ja')};}
+export function analysisStatus(canvas, id, language='en', view=null) {
+  let sources;
+  try {
+    view ||= graphInputs(canvas?.graph);
+    sources=analysisSources(view,canvas);
+    if (!sources.length) return {configured:false, enabled:false, reason:message(Error('E_BRANCH_MISSING'),language==='ja')};
+  } catch {
+    return {configured:false, enabled:false, reason:message(Error('E_CORE_CONTRACT'),language==='ja')};
+  }
+  try {
+    capture(canvas,id,view,sources);
+    return {configured:true, enabled:true, reason:''};
+  } catch (error) {
+    return {configured:true, enabled:false, reason:message(error,language==='ja')};
+  }
 }
 export async function requestAnalysis(canvas,id,language='en'){
   if(active?.canvas===canvas&&active?.id===id)return;
@@ -72,9 +87,19 @@ export async function requestAnalysis(canvas,id,language='en'){
   dialog.style.cssText='width:560px;max-width:90vw;max-height:85vh;overflow:auto;background:#222;color:#ddd;border:1px solid #777;border-radius:6px;font:11px sans-serif;padding:12px';
   const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;dialog.append(e);return e;};
   make('strong',`${initial.box.slot.toUpperCase()}${initial.effective.name?' · '+initial.effective.name:''}`);
+  const range=make('label',t('Analysis area','解析範囲'));
+  range.style.cssText='display:flex;align-items:center;gap:8px;margin-top:8px';
+  const scope=document.createElement('select');
+  scope.style.cssText='font:inherit;margin:0';
+  scope.add(new Option(t('Box','枠内'),'box'));
+  scope.add(new Option(t('Full image','画像全体'),'image'));
+  range.append(scope);
   const preview=make('canvas');preview.style.cssText='display:block;max-width:100%;max-height:240px;object-fit:contain;margin:8px auto';
+  preview.setAttribute('aria-label',t('Reference image and analysis area','参照画像と解析範囲'));
   const status=make('p'),candidate=make('textarea');candidate.setAttribute('aria-label',t('Candidate','候補'));candidate.style.cssText='box-sizing:border-box;width:100%;height:130px;font:inherit;background:#151515;color:#ddd';
   const current=make('details'),summary=document.createElement('summary'),body=document.createElement('pre');summary.textContent=t('Current text','現在の本文');body.style.whiteSpace='pre-wrap';body.textContent=initial.effective.prompt||'';current.append(summary,body);
+  if(initial.branch.textLinks)make('p',t('To use this text on Run, set Image analysis enable to OFF.',
+    'この文章で生成する場合は Image analysis enable をOFFにしてください。'));
   const footer=make('div');footer.style.cssText='display:flex;gap:6px;justify-content:flex-end;margin-top:8px';
   const button=(en,jp)=>{const b=document.createElement('button');b.textContent=t(en,jp);b.style.cssText='font:inherit;height:22px';footer.append(b);return b;};
   const retry=button('Reanalyze','再解析'),apply=button('Apply','適用'),close=button('Close','閉じる');apply.disabled=true;
@@ -82,6 +107,28 @@ export async function requestAnalysis(canvas,id,language='en'){
   const workflow=app.extensionManager?.workflow?.activeWorkflow,graph=initial.graph;
   let request=0,promptId=null,sink=null,closed=false,stale=false,ready=false,queued=false,applying=false,pending=[],staged=null;
   const handlers=new Map();
+  let reference=null;
+  function analysisBox(){
+    if(scope.value!=='image')return initial.box;
+    const {width,height}=initial.branch.canvasInputs;
+    return {x1:0,y1:0,x2:Number(width),y2:Number(height)};
+  }
+  function drawReference(box){
+    const {naturalWidth:width,naturalHeight:height}=reference;
+    const scale=Math.min(1,480/Math.max(width,height));
+    preview.width=Math.max(1,Math.round(width*scale));
+    preview.height=Math.max(1,Math.round(height*scale));
+    const ctx=preview.getContext('2d');
+    ctx.drawImage(reference,0,0,preview.width,preview.height);
+    const v=initial.branch.canvasInputs;
+    const [x1,y1,x2,y2]=cropBounds(Number(v.width),Number(v.height),width,height,box);
+    if(scope.value==='box'){
+      const x=preview.width/width,y=preview.height/height;
+      const rect=[x1*x,y1*y,(x2-x1)*x,(y2-y1)*y];
+      ctx.strokeStyle='#181818';ctx.lineWidth=6;ctx.strokeRect(...rect);
+      ctx.strokeStyle='#ffcc66';ctx.lineWidth=3;ctx.strokeRect(...rect);
+    }
+  }
   const fail=e=>{ready=false;apply.disabled=true;status.textContent=message(e,ja);};
   const valid=()=>{
     if(applying)return true;
@@ -102,11 +149,20 @@ export async function requestAnalysis(canvas,id,language='en'){
     if(graph.onAfterChange===changed)graph.onAfterChange=oldChange;
     document.removeEventListener('moss-bbox-edit',valid);document.removeEventListener('change',valid,true);document.removeEventListener('input',valid,true);
     for(const [name,fn] of handlers)api.removeEventListener(name,fn);
-    dialog.remove();preview.width=preview.height=0;candidate.value='';pending=[];staged=null;if(active?.close===finish)active=null;
+    dialog.remove();reference=null;preview.width=preview.height=0;candidate.value='';pending=[];staged=null;if(active?.close===finish)active=null;
   };
   active={canvas,id,close:finish};close.onclick=finish;dialog.addEventListener('cancel',finish);
   dialog.addEventListener('keydown',e=>e.stopPropagation());dialog.addEventListener('pointerdown',e=>e.stopPropagation());
   document.addEventListener('moss-bbox-edit',valid);document.addEventListener('change',valid,true);document.addEventListener('input',valid,true);
+  function candidateText(raw){
+    if(!initial.branch.textLinks)return raw;
+    try{
+      const [row,...rest]=JSON.parse(raw);
+      if(rest.length===0&&row?.box===id&&row.canvas===String(initial.branch.canvasId)&&
+        row.link===String(initial.branch.resultId))return row.text;
+    }catch{}
+    return null;
+  }
   function event(name,d){
     if(closed||!queued)return;
     if(!promptId){if(d.node===sink&&pending.length<8)pending.push([name,d]);return;}
@@ -115,7 +171,7 @@ export async function requestAnalysis(canvas,id,language='en'){
     if(name==='executed'&&String(d.node)===sink){
       const v=d.output?.text;
       if(!Array.isArray(v)||v.length!==1||typeof v[0]!=='string'||!v[0].trim()){fail(Error('E_RESULT_EMPTY'));return;}
-      staged=v[0];
+      staged=candidateText(v[0]);
     }
     if(name==='execution_success'){complete(staged);}
   }
@@ -129,7 +185,7 @@ export async function requestAnalysis(canvas,id,language='en'){
     const fn=e=>event(name,e.detail);handlers.set(name,fn);api.addEventListener(name,fn);
   }
   async function run(){
-    const nonce=++request;ready=false;stale=false;queued=false;promptId=null;staged=null;pending=[];apply.disabled=true;retry.disabled=true;candidate.value='';
+    const nonce=++request;ready=false;stale=false;queued=false;promptId=null;staged=null;pending=[];apply.disabled=true;retry.disabled=true;scope.disabled=true;candidate.value='';
     try{
       initial=capture(canvas,id);body.textContent=initial.effective.prompt||'';status.textContent=t('Analyzing…','解析中…');
       const image=new Image(),filename=initial.branch.imageName;
@@ -137,13 +193,18 @@ export async function requestAnalysis(canvas,id,language='en'){
       const parts=filename.replace(/\\/g,'/').split('/'),file=parts.pop();
       image.src=api.apiURL('/view?'+new URLSearchParams({filename:file,subfolder:parts.join('/'),type:'input'}));await image.decode();
       if(closed||nonce!==request||!valid())return;
-      const v=initial.branch.canvasInputs;
-      // Canvas presets resolve to dimensions in the existing backend. The editor's
-      // width/height widgets are already the saved resolved dimensions.
-      const [l,t0,r,b]=cropBounds(Number(v.width),Number(v.height),image.naturalWidth,image.naturalHeight,initial.box);
-      preview.width=r-l;preview.height=b-t0;preview.getContext('2d').drawImage(image,l,t0,r-l,b-t0,0,0,r-l,b-t0);
+      reference=image;
+      const box=analysisBox();
+      drawReference(box);
       sink='moss-analysis-'+crypto.randomUUID();const output=structuredClone(initial.branch.output);
-      output[sink]={class_type:'PreviewAny',inputs:{source:[initial.branch.switchId,0]}};
+      if(scope.value==='image'){
+        // Change only the analysis job's copy. Keep the actual Canvas box and its ID.
+        const inputs=output[initial.branch.canvasId].inputs;
+        const layout=JSON.parse(inputs.layout_data);
+        Object.assign(layout.boxes.find(b=>b.id===id),box);
+        inputs.layout_data=JSON.stringify(layout);
+      }
+      output[sink]={class_type:'PreviewAny',inputs:{source:[initial.branch.resultId,0]}};
       queued=true;
       // No app.queuePrompt, global serializer, seed hooks or graph mutation.
       const response=await api.queuePrompt(0,{output,workflow:undefined});
@@ -157,7 +218,7 @@ export async function requestAnalysis(canvas,id,language='en'){
         if(closed||nonce!==request||!queued)break;
         const response=await api.fetchApi('/history/'+encodeURIComponent(promptId));
         if(response.ok){const record=(await response.json())[promptId];if(record?.status?.completed){
-          if(record.status.status_str==='success')complete(record.outputs?.[sink]?.text?.[0]);else {queued=false;fail(Error('E_ANALYSIS_FAILED'));}break;
+          if(record.status.status_str==='success')complete(candidateText(record.outputs?.[sink]?.text?.[0]));else {queued=false;fail(Error('E_ANALYSIS_FAILED'));}break;
         }
         if(!record){const queueResponse=await api.fetchApi('/queue');if(queueResponse.ok){
           const queue=await queueResponse.json();
@@ -165,8 +226,16 @@ export async function requestAnalysis(canvas,id,language='en'){
         }}}
       }
     }catch(e){if(!closed&&nonce===request){queued=false;fail(e);}}
-    finally{if(!closed&&nonce===request)retry.disabled=false;}
+    finally{if(!closed&&nonce===request){retry.disabled=false;scope.disabled=false;}}
   }
+  scope.onchange=()=>{
+    if(!reference||!valid())return;
+    ready=false;apply.disabled=true;candidate.value='';
+    try{
+      drawReference(analysisBox());
+      status.textContent=t('Select Reanalyze to use this area.','この範囲で再解析してください。');
+    }catch(error){fail(error);}
+  };
   retry.onclick=()=>{if(!queued)run();};
   apply.onclick=()=>{
     if(!ready||!valid()||!candidate.value.trim())return;

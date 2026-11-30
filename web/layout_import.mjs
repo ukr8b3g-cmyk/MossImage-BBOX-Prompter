@@ -28,7 +28,9 @@ export function exportLayout({boxes,width,height},contents='placement') {
   const data={format:'moss_bbox_layout',version:1,contents,width,height,boxes:boxes.map(b=>{
     const copy={slot:b.slot,x1:b.x1,y1:b.y1,x2:b.x2,y2:b.y2};
     if(contents==='editable'){
-      copy.id=b.id;copy.locked=b.locked===true;
+      copy.id=b.id;
+      if(b.regionalLoRA)copy.regionalLoRA=structuredClone(b.regionalLoRA);
+      copy.locked=b.locked===true;
       if('promptData' in b)copy.promptData=promptData(b.promptData);
     }
     return copy;
@@ -63,6 +65,11 @@ export function parseLayoutImport(raw) {
       ids.add(b.id);item.id=b.id;
       if('locked' in b && typeof b.locked!=='boolean')fail('format');
       item.locked=b.locked===true;
+      if(b.regionalLoRA){
+        if(typeof b.regionalLoRA.name!=='string'||!Number.isFinite(b.regionalLoRA.strength))fail('format');
+        item.regionalLoRA={name:b.regionalLoRA.name,strength:b.regionalLoRA.strength};
+      }
+
       if('promptData' in b){item.promptData=promptData(b.promptData);if(data.version===1 && (item.promptData.focus || NEW_ANGLES.includes(item.promptData.angle)))fail('version2');}
     }
     return item;
@@ -84,7 +91,9 @@ export function prepareLayoutImport(parsed, {width,height,targetWidth,targetHeig
     if(!coords.every(Number.isFinite)) fail('coordinates');
     const box={slot,x1:coords[0],y1:coords[1],x2:coords[2],y2:coords[3],layoutImported:true};
     if(contents==='editable'){
-      box.id=item.id;box.locked=item.locked;
+      box.id=item.id;
+      if(item.regionalLoRA)box.regionalLoRA=structuredClone(item.regionalLoRA);
+      box.locked=item.locked;
       if(item.promptData)box.promptData=structuredClone(item.promptData);
     }
     return box;

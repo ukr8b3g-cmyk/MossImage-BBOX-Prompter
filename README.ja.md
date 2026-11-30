@@ -1,12 +1,12 @@
 # MOSS BBOX Prompter
 
-[English](README.md) | **日本語** · **v2.0.2** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.0.2)
+[English](README.md) | **日本語** · **v2.1.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.1.0)
 
 ComfyUIで色付きの枠を配置し、人物・物体・文字のプロンプトを枠ごとに指定します。配置は**Canvas**、文章は**Prompter**で指定し、両方を同じ**Export**へ接続してMOSS-Image用のプロンプトにまとめます。
 
 7色・同色の複数枠、Angle／Framing／Focus、吹き出し、参照画像、Undo／Redoに対応。V2では**参照画像の解析 → 枠へ自動入力 → OFF後に編集**を追加し、V1のWorkflow・保存設定も維持しています。
 
-v2.0.2では大規模ワークフローで不要なグラフ探索と保存要求を減らしました。Krea2を併用する場合は、Krea2 BBOX Prompterもv1.0.4へ更新してください。
+v2.1.0では枠ごとのLoRAと、Run前に画像解析の候補を確認する操作を追加しました。
 
 ## 導入とWorkflow
 
@@ -16,12 +16,25 @@ v2.0.2では大規模ワークフローで不要なグラフ探索と保存要�
 
 | Workflow | ダウンロード | 用途 |
 | --- | --- | --- |
-| **V2・2.0.2** | [参照画像付きZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.0.2/MOSS_BBOX_Canvas_V2.zip) ／ [JSON](examples/MOSS_BBOX_Canvas_V2.json) | 今回のテンプレート。解析の初期値はOFFで、従来どおり手入力でも使えます。 |
+| **V2・2.1.0** | [参照画像付きZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.1.0/MOSS_BBOX_Canvas_V2.zip) ／ [JSON](examples/MOSS_BBOX_Canvas_V2.json) | 今回のテンプレート。解析の初期値はOFFで、従来どおり手入力でも使えます。 |
 | V1・1.0.11 | [前版Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) ／ [Template JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v1.0.11/MOSS_BBOX_Template.json) | 従来の構成。過去Releaseも保持しています。 |
 
-V2 ZIPを展開し、`examples/MOSS_BBOX_Canvas_V2.json`を開きます。**Load Image**には同梱の`ed6c61ad22695e639fb4b5b75fd2b931.webp`か自分の参照画像を選択してください。新規ノードのプロンプト初期値は空欄で、テンプレートの例文は自動コピーしません。
+V2 ZIPを展開し、`examples/MOSS_BBOX_Canvas_V2.json`を開きます。**Load Image**には同梱の`ed6c61ad22695e639fb4b5b75fd2b931.webp`か自分の参照画像を選択してください。配布テンプレートのプロンプトとファイル選択は空欄です。
 
-## 画像解析の使い方
+## 枠ごとのLoRAとRun前の画像解析
+
+**MOSS BBOX Canvas**の枠を右クリックすると、**LoRA設定**と**画像解析**を選べます。
+
+![RED枠の右クリックメニューにあるLoRA設定と画像解析](docs/images/v21-box-actions.png)
+
+- **LoRA設定**で、枠ごとにLoRAと強度を選びます。Prompterカードの**LoRA**ボタンからも開けます。設定は枠ごとに保存されます。V2テンプレートは**MOSS BBOX Regional LoRA**をサンプラーの前に配線済みです。既存のワークフローでは、このノードにCanvasの**framing_data**と生成用の**MODEL**をつなぎ、出力の**MODEL**をサンプラーへ渡します。LoRAの効果は枠ごとに制限されますが、生成画像では枠をまたいで特徴が影響し合う場合があります。
+- **画像解析**は、参照画像と解析ノードをつないだワークフローで、人物・物体の枠から候補文を作ります。プレビューには参照画像の全体と解析範囲が表示されます。人物が枠からはみ出す場合は、**解析範囲 → 画像全体**を選び、**再解析**します。**適用**でその枠に候補文を保存できます。確認した文で生成する場合は、次のRunで**Image analysis enable**をOFFにしてください。
+
+![選択した枠のLoRAファイルと強度](docs/images/v21-lora-settings.png)
+
+![REDの参照画像全体と解析候補文、適用ボタン](docs/images/v21-full-image-analysis.png)
+
+### Runに連動する自動解析
 
 ### 1. 画像と対象枠を選ぶ
 

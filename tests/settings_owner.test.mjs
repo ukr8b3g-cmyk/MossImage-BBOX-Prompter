@@ -71,7 +71,7 @@ test('configure restores prompt controls synchronously before blur can save them
 test('a Canvas geometry gesture cannot silently discard a prompt setting edit',()=>{
   const start=source.indexOf('  node.__mossBoxEditor = {'),end=source.indexOf('  hydrateCanvasFromWidgets();',start);
   const node={},state={boxes:[{id:'a',promptData:{type:'object',prompt:'keep'}}]};let writes=0;
-  new Function('node','state','pointerStart','history','writeBoxes','app',source.slice(start,end))(node,state,{}, {},()=>writes++,{});
+  new Function('node','state','pointerStart','history','writeBoxes','app','editLoRA',source.slice(start,end))(node,state,{}, {},()=>writes++,{},()=>{});
   node.__mossBoxEditor.update('a',{type:'character',prompt:'keep'});
   assert.equal(state.boxes[0].promptData.type,'character');assert.equal(writes,1);
 });

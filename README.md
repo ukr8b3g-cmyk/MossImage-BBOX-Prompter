@@ -1,6 +1,6 @@
 # MOSS BBOX Prompter
 
-**English** | [日本語](README.ja.md) · **v2.0.2** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.0.2)
+**English** | [日本語](README.ja.md) · **v2.1.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.1.0)
 <img width="1789" height="741" alt="{EBFA18EE-0E04-416C-A085-46EEBC310FFD}" src="https://github.com/user-attachments/assets/a9736fd8-202e-40e0-b12a-c83cd5ba8fd1" />
 
 
@@ -8,7 +8,7 @@ Arrange colored boxes in ComfyUI and write a prompt for each character, object o
 
 Seven colors, multiple boxes of the same color, Angle/Framing/Focus, dialogue styles, reference images and Undo/Redo are included. V2 adds **reference-image analysis → automatic box text → editing after OFF**, while retaining V1 workflows and saved settings.
 
-v2.0.2 reduces unnecessary graph searches and workflow snapshots in large workflows. If you use both extensions, also update Krea2 BBOX Prompter to v1.0.4.
+v2.1.0 adds per-box LoRA settings and lets you review image analysis before Run.
 
 ## Install and open a workflow
 
@@ -18,12 +18,25 @@ v2.0.2 reduces unnecessary graph searches and workflow snapshots in large workfl
 
 | Workflow | Download | Use |
 | --- | --- | --- |
-| **V2 · 2.0.2** | [ZIP with reference image](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.0.2/MOSS_BBOX_Canvas_V2.zip) / [JSON](examples/MOSS_BBOX_Canvas_V2.json) | Current template. Analysis starts OFF; ordinary prompting works as before. |
+| **V2 · 2.1.0** | [ZIP with reference image](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.1.0/MOSS_BBOX_Canvas_V2.zip) / [JSON](examples/MOSS_BBOX_Canvas_V2.json) | Current template. Analysis starts OFF; ordinary prompting works as before. |
 | V1 · 1.0.11 | [Previous release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) / [Template JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v1.0.11/MOSS_BBOX_Template.json) | Previous setup. Older release history is retained. |
 
-Extract the V2 ZIP and open `examples/MOSS_BBOX_Canvas_V2.json`. Upload/select the included `ed6c61ad22695e639fb4b5b75fd2b931.webp` in **Load Image**, or use your own reference. New nodes start with blank prompts; sample workflow wording is not copied into them.
+Extract the V2 ZIP and open `examples/MOSS_BBOX_Canvas_V2.json`. Upload/select the included `ed6c61ad22695e639fb4b5b75fd2b931.webp` in **Load Image**, or use your own reference. The template starts with blank prompts and file selections.
 
-## Reference-image analysis
+## Per-box LoRA and image analysis before Run
+
+Right-click a box in **MOSS BBOX Canvas** to open **LoRA settings** or **Analyze image**.
+
+![RED box context menu with LoRA settings and Analyze image](docs/images/v21-box-actions.png)
+
+- **LoRA settings** selects a model LoRA and strength for that box. You can also use the **LoRA** button on its Prompter card. The assignment is saved with the individual box. In the V2 template, **MOSS BBOX Regional LoRA** is wired before the sampler. For an existing workflow, connect Canvas **framing_data** and the incoming **MODEL** to that node, then send its **MODEL** to the sampler. LoRA influence is masked per box. Image features can still interact across regions.
+- **Analyze image** opens a candidate prompt for a Character or Object box with a connected reference-image analysis setup. The preview shows the whole reference and outlines the active box crop. For a subject that extends past the box, choose **Analysis area → Full image** and **Reanalyze**. Select **Apply** to save the candidate to that box. Keep **Image analysis enable** OFF on the next Run to use the reviewed text.
+
+![LoRA file and strength controls](docs/images/v21-lora-settings.png)
+
+![RED's full reference image, candidate text and Apply button](docs/images/v21-full-image-analysis.png)
+
+### Automatic analysis on Run
 
 ### 1. Choose an image and a box
 

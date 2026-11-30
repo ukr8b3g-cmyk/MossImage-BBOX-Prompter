@@ -26,3 +26,8 @@ Dialogue usage/shape/structure choices and the offline Unicode emoji picker are
 adapted from the local MOSS Comic Layout implementation (2026-10-27), copyright
 2026 ukr8b3g-cmyk, MIT License. The port lives in `web/dialogue_options.mjs`,
 `web/speech_bubble.mjs` and `web/emoji_picker.mjs`; Comic files are not modified.
+
+The regional LoRA calculation in regional_lora.py adapts the MIT-licensed
+[Multi-LoRA-Regional-Node](https://github.com/Generation3dX/Multi-LoRA-Regional-Node),
+which credits the regional LoRA implementation by CliffNodes. Both copyright
+notices and the MIT license are retained in [LICENSE-regional-lora](LICENSE-regional-lora).

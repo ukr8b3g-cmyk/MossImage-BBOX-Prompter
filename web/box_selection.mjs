@@ -1,7 +1,7 @@
 import {overlappingBoxes} from './canvas_editing.mjs?v=20261027-simple4';
 import {bindHelp} from './help.mjs?v=1.0.11';
 
-export function mountBoxSelectionMenu(overlay,{boxes,point,select,color,language,analysis}) {
+export function mountBoxSelectionMenu(overlay,{boxes,point,select,color,language,analysis,editLoRA}) {
   let menu=null;
   const close=()=>{menu?.remove();menu=null;};
   const outside=event=>{if(menu&&!menu.contains(event.target))close();};
@@ -20,13 +20,33 @@ export function mountBoxSelectionMenu(overlay,{boxes,point,select,color,language
       button.textContent=`#${all.indexOf(box)+1}${label?' · '+label:''} · ${box.slot.toUpperCase()}${box.locked?' 🔒':''}`;
       bindHelp(button,'select_overlap');
       button.onclick=()=>{select(box.id);close();overlay.focus({preventScroll:true});};menu.append(button);
-      if(analysis){const action=analysis(box.id),run=document.createElement('button');run.textContent=language()==='ja'?'解析':'Analyze';run.disabled=!action.enabled;run.title=action.reason;run.style.cssText='font:inherit;height:22px;margin:0 8px 5px';run.onclick=()=>{close();action.run();};const row=document.createElement('div');row.title=action.reason;row.append(run);menu.append(row);}
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;gap:6px;margin:3px 6px 6px';
+      function actionButton(label,tip,onClick) {
+        const item=document.createElement('button');
+        item.type='button';item.textContent=label;item.title=tip;item.setAttribute('role','menuitem');
+        item.style.cssText='flex:1;height:28px;font:inherit;white-space:nowrap;color:#eee;background:#363636;border:1px solid #666;border-radius:4px';
+        item.onclick=()=>{close();onClick();};row.append(item);
+        return item;
+      }
+      const ja=language()==='ja';
+      if(editLoRA)actionButton(ja?'LoRA設定':'LoRA settings',box.regionalLoRA?
+        box.regionalLoRA.name+' × '+box.regionalLoRA.strength:(ja?'ファイルと強度':'File and strength'),
+        ()=>{select(box.id);editLoRA(box.id);});
+      const action=analysis?.(box.id);
+      if(action && action.configured!==false){
+        const run=actionButton(ja?'画像解析':'Analyze image',action.reason,()=>action.run());
+        run.disabled=!action.enabled;
+        if(run.disabled)run.style.opacity='0.55';
+      }
+      if(row.children.length)menu.append(row);
       return button;
     });
     menu.addEventListener('keydown',event=>{
       if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
       event.preventDefault();event.stopPropagation();
-      const index=items.indexOf(document.activeElement);items[(index+(event.key==='ArrowDown'?1:items.length-1))%items.length].focus();
+      const enabled=Array.from(menu.querySelectorAll('button:not(:disabled)'));
+      const index=enabled.indexOf(document.activeElement);enabled[(index+(event.key==='ArrowDown'?1:enabled.length-1))%enabled.length].focus();
     });
     document.body.append(menu);const rect=menu.getBoundingClientRect();
     menu.style.left=`${Math.max(4,Math.min(event.clientX,window.innerWidth-rect.width-4))}px`;

@@ -8,9 +8,9 @@ import { mountCanvasReference } from "./canvas_reference.mjs?v=20261027-simple4"
 import { bindHelp } from "./help.mjs?v=1.0.11";
 import { mountTextStyle } from "./text_style.mjs?v=20261028-palette1";
 import { openLayoutImport } from "./layout_import.mjs?v=20261027-simple4";
-import { mountBoxPrompts, notifyBoxEdit, BOX_PROMPT_HEIGHTS, mountCardOptions } from "./box_prompts.mjs?v=20261115-perf1";
+import { mountBoxPrompts, notifyBoxEdit, BOX_PROMPT_HEIGHTS, mountCardOptions } from "./box_prompts.mjs?v=20261130-analysis-preview";
 import { mountBoxSelectionMenu } from "./box_selection.mjs?v=20261103-analysis1";
-import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261104-safety1';
+import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261130-analysis-preview';
 import { createCanvasHistory, nextOverlappingBox, snapBoxToGuides, resizeBoxWithAspect, moveBoxSelection, arrangeBoxes } from "./canvas_editing.mjs?v=20261027-simple4";
 
 const CANVAS_NODE = "MOSSSharedCanvas";
@@ -2384,7 +2384,7 @@ function setupCanvasNode(node) {
     overlayCtx.globalAlpha = 0.14; overlayCtx.fillStyle = color; overlayCtx.fillRect(x1,y1,x2-x1,y2-y1);
     overlayCtx.globalAlpha = 1; overlayCtx.lineWidth = 3; overlayCtx.strokeStyle = color; overlayCtx.strokeRect(x1,y1,x2-x1,y2-y1);
     const name = b.promptData?.name;
-    const label = `${name && !/^box_\d+_\d+$/.test(name) ? name + ' · ' : ''}${String(b.slot||'').toUpperCase()}`;
+    const label = `${name && !/^box_\d+_\d+$/.test(name) ? name + ' · ' : ''}${String(b.slot||'').toUpperCase()}${b.regionalLoRA?' · LoRA':''}`;
     overlayCtx.fillStyle = color; overlayCtx.fillRect(x1, Math.max(0,y1-28), Math.max(76,label.length*12), 28);
     overlayCtx.fillStyle = "#fff"; overlayCtx.font = "bold 18px sans-serif"; overlayCtx.fillText(label, x1+8, Math.max(18,y1-8));
     overlayCtx.fillStyle = color; overlayCtx.beginPath(); overlayCtx.arc(x2, y1, 18, 0, Math.PI*2); overlayCtx.fill();
@@ -2546,7 +2546,45 @@ function setupCanvasNode(node) {
     if (!state.drawMode) selectBoxes([]);
     state.drawing={id:newBoxId(),slot:state.activeSlot,x1:p.x,y1:p.y,x2:p.x,y2:p.y};
   });
+  async function editLoRA(id) {
+    const box = state.boxes.find(b => b.id === id);
+    if (!box || state.layoutError) return;
+    const ja = resolveLang(controls.ui_language?.value || "Auto") === "ja";
+    const dialog = document.createElement("dialog"), form = document.createElement("form");
+    dialog.style.cssText="background:#222;color:#eee;border:1px solid #666;border-radius:6px;color-scheme:dark";
+    form.style.cssText="display:grid;gap:8px;min-width:220px;font:inherit";
+    const title=document.createElement("strong"); title.textContent=box.slot.toUpperCase()+" · LoRA";
+    const name=document.createElement("select"); name.setAttribute("aria-label","LoRA");
+    name.add(new Option(ja?"なし":"None",""));
+    const strength=document.createElement("input"); strength.type="number"; strength.step="any";
+    strength.required=true; strength.value=box.regionalLoRA?.strength ?? 1;
+    const label=document.createElement("label");label.textContent=ja?"強度 ":"Strength ";label.append(strength);
+    const apply=document.createElement("button"); apply.textContent=ja?"適用":"Apply";apply.disabled=true;
+    const cancel=document.createElement("button");cancel.type="button";cancel.textContent=ja?"閉じる":"Close";
+    cancel.onclick=()=>dialog.close();
+    form.append(title,name,label,apply,cancel);dialog.append(form);document.body.append(dialog);
+    dialog.onclose=()=>dialog.remove();dialog.showModal();
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const live=state.boxes.find(b=>b.id===id);
+      if(apply.disabled || !live || state.layoutError)return;
+      if(name.value)live.regionalLoRA={name:name.value,strength:strength.valueAsNumber};
+      else delete live.regionalLoRA;
+      writeBoxes();dialog.close();
+    };
+    try {
+      const response=await api.fetchApi("/models/loras");
+      if(!response.ok)throw new Error(response.statusText);
+      const names=await response.json();
+      if(!dialog.open)return;
+      for(const value of names)name.add(new Option(value,value));
+      const saved=box.regionalLoRA?.name;
+      if(saved && !names.includes(saved))name.add(new Option(saved+(ja?"（未検出）":" (missing)"),saved));
+      name.value=saved||"";apply.disabled=false;
+    } catch {title.textContent=ja?"LoRA一覧を取得できません":"Could not load LoRA list";}
+  }
   const selectionMenu = mountBoxSelectionMenu(overlay, {
+    editLoRA,
     analysis: id => ({...analysisStatus(node,id,resolveLang(controls.ui_language?.value || 'Auto')),run:()=>requestAnalysis(node,id,resolveLang(controls.ui_language?.value || 'Auto'))}),
     boxes: () => state.layoutError || state.hideBoxes || pointerStart ? [] : state.boxes,
     point: event => point(event, false), color: colorFor, language: () => resolveLang(controls.ui_language?.value || "Auto"),
@@ -2554,6 +2592,12 @@ function setupCanvasNode(node) {
   });
   overlay.addEventListener("pointermove", (ev)=>{
     const p=point(ev);
+    if (!pointerStart && !state.hideBoxes && !state.layoutError) {
+      const hit = state.boxes.findLast(b => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2);
+      const region = hit?.regionalLoRA;
+      const tip = region ? region.name + " × " + region.strength : canvasHelp;
+      if (overlay.title !== tip) overlay.title = tip;
+    }
     if(altDrag && !altDrag.created){
       if(!altDrag.sources.length || Math.hypot(ev.clientX-altDrag.clientX,ev.clientY-altDrag.clientY)<4)return;
       const copies=altDrag.sources.map(source => {
@@ -2690,6 +2734,7 @@ function setupCanvasNode(node) {
 
   node.__k2cfHydrateFromWidgets = hydrateCanvasFromWidgets;
   node.__mossBoxEditor = {
+    editLoRA,
     busy: () => Boolean(state.layoutError || state.drawing || state.moving || state.resizing || pointerStart),
     read: () => ({boxes: structuredClone(state.boxes), selectedId: state.selectedId, canUndo: history.canUndo, canRedo: history.canRedo}),
     select: id => { if (!state.layoutError && state.boxes.some(b => b.id === id)) { selectBoxes([id]); drawOverlay(); refreshPrecision(); } },

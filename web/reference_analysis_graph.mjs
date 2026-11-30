@@ -1,39 +1,36 @@
 // Only the installed frontend's public subgraph DTOs resolve execution IDs.
-const allowed=new Set(['MOSSSharedCanvas','MOSSBBoxReferenceCrop','LoadImage','CLIPLoader','PrimitiveString','PrimitiveStringMultiline','TextGenerate','ComfySwitchNode']);
+const allowed=new Set(['MOSSSharedCanvas','MOSSBBoxReferenceCrop','LoadImage','CLIPLoader','PrimitiveString','PrimitiveStringMultiline','TextGenerate','MOSSBBoxImageAnalysis']);
 export const kind=n=>n?.comfyClass||n?.type;
-export function analysisGraph(graph,canvas,boxId,type) {
-  const subs=(graph?._nodes||[]).filter(n=>typeof n.getInnerNodes==='function');
-  const seed=subs.flatMap(n=>n.getInnerNodes(new Map()));
-  const DTO=seed[0]?.constructor;
-  if(!DTO||DTO===Object)throw Error('E_CORE_CONTRACT');
-  const map=new Map();
-  for(const n of graph._nodes){const dto=new DTO(n,[],map);map.set(dto.id,dto);}
-  for(const dto of [...map.values()])for(const inner of dto.getInnerNodes())map.set(inner.id,inner);
-  const input=(dto,name)=>{const i=dto.inputs.findIndex(v=>v.name===name);return i<0?null:dto.resolveInput(i);};
-  const source=(dto,name,expected)=>{const link=input(dto,name),src=map.get(link?.origin_id);if(!src||link.origin_slot!==0||!expected.includes(src.comfyClass))throw Error('E_BRANCH_UNSAFE');return src;};
-  const crops=[...map.values()].filter(d=>d.comfyClass==='MOSSBBoxReferenceCrop'&&input(d,'framing_data')?.node?.node===canvas);
-  if(crops.length!==1)throw Error(crops.length?'E_BRANCH_AMBIGUOUS':'E_BRANCH_MISSING');
-  const crop=crops[0],sub=subs.find(s=>s.getInnerNodes(map).some(d=>d.node===crop.node));
-  if(!sub)throw Error('E_BRANCH_UNSAFE');
-  const members=sub.getInnerNodes(map),switches=members.filter(d=>d.comfyClass==='ComfySwitchNode');
-  if(switches.length!==1)throw Error('E_BRANCH_AMBIGUOUS');
-  const sw=switches[0],gen=source(sw,'on_true',['TextGenerate']),empty=source(sw,'on_false',['PrimitiveString','PrimitiveStringMultiline']);
-  if(source(gen,'image',['MOSSBBoxReferenceCrop']).node!==crop.node)throw Error('E_BRANCH_UNSAFE');
-  // A generation subgraph may contain a disconnected analysis branch. Only the
-  // crop/generator/switch outputs must stay outside every other execution path.
-  const isolated=new Set([crop.id,gen.id,sw.id]);
-  for(const dto of map.values()){
-    if(isolated.has(dto.id)||dto.node.isSubgraphNode?.())continue;
-    for(let i=0;i<dto.inputs.length;i++){
-      const link=dto.resolveInput(i);
-      if(link&&!link.widgetInfo&&isolated.has(link.origin_id))throw Error('E_BRANCH_UNSAFE');
-    }
+export function analysisSources(view,canvas) {
+  return view.entries.filter(entry=>['MOSSBBoxImageAnalysis','MOSSBBoxReferenceCrop'].includes(kind(entry.node))&&
+    view.source(entry,'framing_data')?.node===canvas);
+}
+
+export function analysisGraph(view,canvas,boxId,type,sources=analysisSources(view,canvas)) {
+  const map=new Map(view.entries.map(entry=>[entry.id,entry]));
+  const branches=sources.filter(entry=>entry.comfyClass==='MOSSBBoxImageAnalysis');
+  const candidates=branches.length?branches:sources;
+  if(candidates.length!==1)throw Error(candidates.length?'E_BRANCH_AMBIGUOUS':'E_BRANCH_MISSING');
+  const [candidate]=candidates, textLinks=candidate.comfyClass==='MOSSBBoxImageAnalysis';
+  const source=(dto,name,expected)=>{
+    const link=view.resolve(dto,name),node=view.source(dto,name);
+    if(!node||link.origin_slot!==0||!expected.includes(node.comfyClass))throw Error('E_BRANCH_UNSAFE');
+    return node;
+  };
+  let gen=candidate;
+  if(!textLinks){
+    const owner=candidate.subgraphNode;
+    if(!owner)throw Error('E_BRANCH_UNSAFE');
+    const switches=view.entries.filter(entry=>entry.subgraphNode===owner&&entry.comfyClass==='ComfySwitchNode');
+    if(switches.length!==1)throw Error('E_BRANCH_AMBIGUOUS');
+    gen=source(switches[0],'on_true',['TextGenerate']);
+    if(source(gen,'image',['MOSSBBoxReferenceCrop']).node!==candidate.node)throw Error('E_BRANCH_UNSAFE');
+    source(gen,'system_prompt',['PrimitiveString','PrimitiveStringMultiline']);
   }
-  const clip=source(gen,'clip',['CLIPLoader']),image=source(crop,'image',['LoadImage']);
-  source(gen,'system_prompt',['PrimitiveString','PrimitiveStringMultiline']);
-  const cdto=[...map.values()].find(d=>d.node===canvas);
+  const clip=source(gen,'clip',['CLIPLoader']), image=source(candidate,'image',['LoadImage']);
+  const cdto=view.entry(canvas);
   if(source(cdto,'reference_image',['LoadImage']).node!==image.node)throw Error('E_SOURCE_IMAGE');
-  for(const name of ['width_override','height_override'])if(input(cdto,name))throw Error('E_EXTERNAL_SIZE');
+  for(const name of ['width_override','height_override'])if(view.resolve(cdto,name))throw Error('E_EXTERNAL_SIZE');
   const output={},visiting=new Set();
   function visit(dto){
     if(output[dto.id])return;
@@ -54,17 +51,24 @@ export function analysisGraph(graph,canvas,boxId,type) {
     }
     output[dto.id]={class_type:dto.comfyClass,inputs};visiting.delete(dto.id);
   }
-  visit(sw);
+  // The selected analysis node is the only execution root. In particular,
+  // the generation switch, sampler and image outputs are outside this job.
+  visit(gen);
   const values=d=>output[d.id].inputs;
   const dimensions=String(values(cdto).preset).match(/^(\d+) x (\d+)$/);
   if(dimensions&&(Number(dimensions[1])!==values(cdto).width||Number(dimensions[2])!==values(cdto).height))throw Error('E_CROP_INVALID');
-  if(values(sw).switch!==true)throw Error('E_ANALYSIS_DISABLED');
-  if(values(empty).value!=='')throw Error('E_BRANCH_UNSAFE');
-  if(values(clip).type!=='moss_image'||!/(^|[\\/])qwen3\.5_9b_int8_convrot\.safetensors$/.test(values(clip).clip_name))throw Error('E_ENCODER');
-  if(values(gen).video||values(gen).audio||values(gen).sampling_mode!=='off')throw Error('E_BRANCH_UNSAFE');
-  values(crop).box_id=boxId;
-  values(gen).prompt=type==='character'?'Target kind: Character. Describe only the visible appearance of the main character in this crop.':'Target kind: Object. Describe only the main object in this crop.';
-  return {output,switchId:sw.id,imageName:values(image).image,canvasInputs:values(cdto),sub,identity:[sub,crop.node,gen.node,clip.node,image.node,sw.node]};
+  if(values(clip).type!=='moss_image')throw Error('E_ENCODER');
+  if(!values(image).image)throw Error('E_SOURCE_IMAGE');
+  if(textLinks) {
+    values(gen).target=boxId;
+    values(gen).kind=type;
+  } else {
+    if(values(gen).video||values(gen).audio||values(gen).sampling_mode!=='off')throw Error('E_BRANCH_UNSAFE');
+    values(candidate).box_id=boxId;
+    values(gen).prompt=type==='character'?'Target kind: Character. Describe only the visible appearance of the main character in this crop.':'Target kind: Object. Describe only the main object in this crop.';
+  }
+  return {output,resultId:gen.id,imageName:values(image).image,canvasInputs:values(cdto),
+    canvasId:cdto.id,textLinks,identity:[candidate.node,gen.node,clip.node,image.node]};
 }
 
 export function cropBounds(cw,ch,iw,ih,box){

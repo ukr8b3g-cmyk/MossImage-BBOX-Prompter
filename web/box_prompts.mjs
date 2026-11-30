@@ -3,7 +3,7 @@ import {mountTextStyle} from './text_style.mjs?v=20261028-palette1';
 import {bindHelp} from './help.mjs?v=1.0.11';
 import {externalBindings} from './external_text.mjs?v=20261115-perf1';
 import {graphInputs} from './graph_inputs.mjs?v=20261115-perf1';
-import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261104-safety1';
+import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261130-analysis-preview';
 
 export const BOX_PROMPT_HEIGHTS=Object.fromEntries(['red','blue','yellow','green','magenta','cyan','orange'].map(slot=>[slot,170]));
 export const BOX_EVENT='moss-bbox-edit';
@@ -67,12 +67,13 @@ export function mountBoxPrompts(node,wrap,{language,defaults,framing,angles,came
   const ja=()=>language()==='ja';const text=(en,jp)=>ja()?jp:en;
   const read=()=>current?.__mossBoxEditor.read();
   function refreshAnalysis(){
-    analysisWrap.hidden=Boolean(bindings.analysisConfigured);
-    analysisWrap.style.display=bindings.analysisConfigured?'none':'inline-flex';
-    if(bindings.analysisConfigured)return;
-    const id=read()?.selectedId,state=id?analysisStatus(current,id,language()):{enabled:false,reason:text('Select a Character or Object box on Canvas.','CanvasのCharacter・Object枠を選択してください。')};
+    const id=read()?.selectedId;
+    const state=bindings.analysisConfigured ? {configured:false} : analysisStatus(current,id,language(),view);
+    analysisWrap.hidden=state.configured===false;
+    analysisWrap.style.display=analysisWrap.hidden?'none':'inline-flex';
     analyzeSelected.textContent=text('Analyze','解析');analyzeSelected.setAttribute('aria-label',text('Analyze selected box','選択枠を解析'));
-    analyzeSelected.disabled=!state.enabled;analysisWrap.title=state.reason;
+    analyzeSelected.disabled=!id||!state.enabled;
+    analysisWrap.title=state.reason||'';
   }
   analysisWrap.addEventListener('pointerenter',refreshAnalysis);analysisWrap.addEventListener('focusin',refreshAnalysis);
   analyzeSelected.onclick=()=>{const id=read()?.selectedId;if(id)requestAnalysis(current,id,language());};
@@ -124,10 +125,16 @@ export function mountBoxPrompts(node,wrap,{language,defaults,framing,angles,came
     fold.type='button';fold.style.cssText='flex:0 0 24px;padding:0';bindHelp(fold,'fold');bindHelp(head,'select_box_card');
     head.setAttribute('role','button');head.tabIndex=0;head.append(title,status,fold);root.append(head);
     const options=mountCardOptions(root,head,`Box ${box.id}`);
-    const analyze=el('button',text('Analyze','解析'),'moss-k2cf-btn');options.popup.append(analyze);
+    const lora=el('button','LoRA','moss-k2cf-btn');head.insertBefore(lora,options.button);
+    lora.type='button';
+    lora.style.cssText='flex:none;box-sizing:border-box;height:22px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:600 11px/1.2 sans-serif;background:#263740;border-color:#46616e;color:#c5dce7';
+    lora.onclick=e=>{e.stopPropagation();options.dispose();current?.__mossBoxEditor.editLoRA(box.id);};
+    const analyze=el('button',text('Analyze','解析'),'moss-k2cf-btn');analyze.hidden=true;options.popup.append(analyze);
     options.button.addEventListener('click',()=>{
-      const state=analysisStatus(current,box.id,language());analyze.textContent=text('Analyze','解析');
-      analyze.disabled=!state.enabled;analyze.title=state.reason;options.popup.title=state.reason;
+      const state=analysisStatus(current,box.id,language(),view);
+      analyze.textContent=text('Analyze','解析');
+      analyze.hidden=state.configured===false;analyze.disabled=!state.enabled;
+      analyze.title=state.reason||'';options.popup.title=analyze.hidden?'':analyze.title;
     });
     analyze.onclick=event=>{event.stopPropagation();options.dispose();requestAnalysis(current,box.id,language());};
     const body=el('div',null,'moss-k2cf-slot-body');root.insertBefore(body,options.popup);
@@ -180,6 +187,9 @@ export function mountBoxPrompts(node,wrap,{language,defaults,framing,angles,came
       const color=slotColor(b.slot),slot=b.slot.toUpperCase();
       const nameLabel=value.name&&!/^box_\d+_\d+$/.test(value.name)?value.name:'';
       labelText.textContent=`${slot}${nameLabel?' · '+nameLabel:''}`;dot.style.background=color;
+      labelText.title=b.regionalLoRA ? b.regionalLoRA.name+' × '+b.regionalLoRA.strength : '';
+      lora.textContent = b.regionalLoRA ? 'LoRA ✓' : 'LoRA';
+      lora.title = labelText.title || text('Choose a LoRA and set its strength','LoRAファイルと強度を設定');
       fold.style.color=color;
       root.style.borderLeft=`3px solid ${color}`;
       fold.textContent=root.classList.contains('collapsed')?'▶':'▼';

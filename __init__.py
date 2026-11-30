@@ -3,6 +3,9 @@ from importlib.util import find_spec
 
 # Keep the existing CPU-only prompt compiler usable without a ComfyUI install.
 if find_spec("comfy_api") is not None:
+    from .regional_lora import MOSSBBoxRegionalLoRA
+    NODE_CLASS_MAPPINGS["MOSSBBoxRegionalLoRA"] = MOSSBBoxRegionalLoRA
+    NODE_DISPLAY_NAME_MAPPINGS["MOSSBBoxRegionalLoRA"] = "MOSS BBOX Regional LoRA"
     from .text_link import MOSSBBoxTextLink
     NODE_CLASS_MAPPINGS["MOSSBBoxTextLink"] = MOSSBBoxTextLink
     NODE_DISPLAY_NAME_MAPPINGS["MOSSBBoxTextLink"] = "MOSS BBOX Text Link"

@@ -8,5 +8,6 @@
   "MOSSFromKrea2": "MOSS BBOX Export: hybrid, caption, layout_json or auto output with centralized pixel bounding boxes.",
   "MOSSBBoxCanvasPrompt": "Legacy combined MOSS BBOX Canvas + Prompt; retained for existing workflows.",
   "MOSSBBoxCanvas": "Legacy separate MOSS BBOX Canvas; retained for existing workflows.",
-  "MOSSBBoxPrompter": "Legacy separate MOSS BBOX Prompter; retained for existing workflows."
+  "MOSSBBoxPrompter": "Legacy separate MOSS BBOX Prompter; retained for existing workflows.",
+  "MOSSBBoxRegionalLoRA": "Apply character LoRAs inside Canvas boxes."
 }
