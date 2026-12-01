@@ -217,13 +217,24 @@ export async function requestAnalysis(canvas,id,language='en'){
         await new Promise(resolve=>setTimeout(resolve,2000));
         if(closed||nonce!==request||!queued)break;
         const response=await api.fetchApi('/history/'+encodeURIComponent(promptId));
-        if(response.ok){const record=(await response.json())[promptId];if(record?.status?.completed){
-          if(record.status.status_str==='success')complete(candidateText(record.outputs?.[sink]?.text?.[0]));else {queued=false;fail(Error('E_ANALYSIS_FAILED'));}break;
+        if(!response.ok)continue;
+        const record=(await response.json())[promptId];
+        if(closed||nonce!==request||!queued)break;
+        const historyStatus=record?.status;
+        // ComfyUI records failed prompts with completed=false.
+        if(historyStatus?.status_str==='error')throw Error('E_ANALYSIS_FAILED');
+        if(historyStatus?.completed){
+          if(historyStatus.status_str!=='success')throw Error('E_ANALYSIS_FAILED');
+          complete(candidateText(record.outputs?.[sink]?.text?.[0]));
+          break;
         }
-        if(!record){const queueResponse=await api.fetchApi('/queue');if(queueResponse.ok){
+        if(!record){
+          const queueResponse=await api.fetchApi('/queue');
+          if(!queueResponse.ok)continue;
           const queue=await queueResponse.json();
+          if(closed||nonce!==request||!queued)break;
           if(![...(queue.queue_running||[]),...(queue.queue_pending||[])].some(item=>item[1]===promptId))throw Error('E_QUEUE_UNKNOWN');
-        }}}
+        }
       }
     }catch(e){if(!closed&&nonce===request){queued=false;fail(e);}}
     finally{if(!closed&&nonce===request){retry.disabled=false;scope.disabled=false;}}

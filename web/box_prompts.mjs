@@ -3,7 +3,7 @@ import {mountTextStyle} from './text_style.mjs?v=20261028-palette1';
 import {bindHelp} from './help.mjs?v=1.0.11';
 import {externalBindings} from './external_text.mjs?v=20261115-perf1';
 import {graphInputs} from './graph_inputs.mjs?v=20261115-perf1';
-import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261130-analysis-preview';
+import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261201-analysis-history';
 
 export const BOX_PROMPT_HEIGHTS=Object.fromEntries(['red','blue','yellow','green','magenta','cyan','orange'].map(slot=>[slot,170]));
 export const BOX_EVENT='moss-bbox-edit';
