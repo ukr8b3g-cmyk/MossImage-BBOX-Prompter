@@ -2,6 +2,7 @@ import {FOCUS_OPTIONS, normalizeFocus, localizeCameraSelect} from './camera_opti
 import {mountTextStyle} from './text_style.mjs?v=20261028-palette1';
 import {bindHelp} from './help.mjs?v=1.0.11';
 import {externalBindings} from './external_text.mjs?v=20261115-perf1';
+import {connectedBoxIds} from './box_lora_inputs.mjs?v=20261202-direct-box-input';
 import {graphInputs} from './graph_inputs.mjs?v=20261115-perf1';
 import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261201-analysis-history';
 
@@ -62,6 +63,7 @@ export function mountBoxPrompts(node,wrap,{language,defaults,framing,angles,came
   const colorCards=[...wrap.children].filter(e=>e.classList.contains('moss-k2cf-slot-card'));
   wrap.insertBefore(bar,colorCards[0]||null);for(const card of colorCards)shared.append(card);wrap.append(container,shared);
   let current=null,frame=null,bindings=externalBindings(node),view=null;
+  let externalLoRAs=new Set();
   const cards=new Map();
   let savedUi={},restoring=false;
   const ja=()=>language()==='ja';const text=(en,jp)=>ja()?jp:en;
@@ -188,8 +190,9 @@ export function mountBoxPrompts(node,wrap,{language,defaults,framing,angles,came
       const nameLabel=value.name&&!/^box_\d+_\d+$/.test(value.name)?value.name:'';
       labelText.textContent=`${slot}${nameLabel?' · '+nameLabel:''}`;dot.style.background=color;
       labelText.title=b.regionalLoRA ? b.regionalLoRA.name+' × '+b.regionalLoRA.strength : '';
-      lora.textContent = b.regionalLoRA ? 'LoRA ✓' : 'LoRA';
-      lora.title = labelText.title || text('Choose a LoRA and set its strength','LoRAファイルと強度を設定');
+      const wired=externalLoRAs.has(b.id);
+      lora.textContent = wired ? text('LoRA · External','LoRA · 外部') : b.regionalLoRA ? 'LoRA ✓' : 'LoRA';
+      lora.title = wired ? text('Strength is set on the connected loader','強度は接続したローダーで設定') : labelText.title || text('Choose a LoRA and set its strength','LoRAファイルと強度を設定');
       fold.style.color=color;
       root.style.borderLeft=`3px solid ${color}`;
       fold.textContent=root.classList.contains('collapsed')?'▶':'▼';
@@ -241,6 +244,7 @@ export function mountBoxPrompts(node,wrap,{language,defaults,framing,angles,came
     const empty=el('option',text('Select Canvas','Canvasを選択'));empty.value='';source.append(empty);
     for(const canvas of choices){const op=el('option',`#${canvas.id} ${canvas.title||'Canvas'}`);op.value=String(canvas.id);source.append(op);}source.value=wanted;source.hidden=choices.length<2;
     const state=read(),list=state?.boxes||[];
+    try { externalLoRAs=connectedBoxIds(current,view,list,ja()); } catch { externalLoRAs=new Set(); }
     colors.textContent=text('Shared defaults','共通設定');boxes.textContent=current?text(`Prompts (${list.length})`,`プロンプト (${list.length})`):text('Shared','共通設定');
     if(bindings.error)boxes.textContent+=text(' · Check Text Link','・Text Linkを確認');
     const standalone=choices.length===0;

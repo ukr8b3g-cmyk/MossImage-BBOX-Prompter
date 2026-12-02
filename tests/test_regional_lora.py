@@ -5,6 +5,37 @@ from importlib.util import find_spec
 
 @unittest.skipUnless(find_spec("comfy") and find_spec("torch"), "requires ComfyUI")
 class RegionalLoRATests(unittest.TestCase):
+    def test_external_reads_only_added_patches(self):
+        from types import SimpleNamespace
+        from regional_lora import external_lora
+
+        inherited = (1.0, object(), 1.0, None, None)
+        extra = (-0.75, object(), 1.0, (0, 2, 4), None)
+        base = SimpleNamespace(model=object(), object_patches={}, patches={"layer": [inherited]})
+        branch = SimpleNamespace(parent=base, model=base.model, object_patches={},
+                                 patches={"layer": [inherited, extra]})
+        patches, scale = external_lora(base, branch, "RED")
+        self.assertEqual(patches, {("layer", extra[3]): extra[1]})
+        self.assertEqual(scale, -0.75)
+        branch.patches["layer"] = [extra]
+        with self.assertRaisesRegex(ValueError, "inherited"):
+            external_lora(base, branch, "RED")
+        branch.parent = None
+        with self.assertRaisesRegex(ValueError, "same base MODEL"):
+            external_lora(base, branch, "RED")
+
+    def test_external_zero_suppresses_saved_file_for_one_run(self):
+        from regional_lora import MOSSBBoxRegionalLoRA
+
+        model = object()
+        frame = json.dumps({"layout": {"boxes": [
+            {"id": "red1", "regionalLoRA": {"name": "saved", "strength": 1}}
+        ]}})
+        node = MOSSBBoxRegionalLoRA()
+        self.assertIs(node.apply(model, frame, box_lora_red1=model)[0], model)
+        with self.assertRaisesRegex(ValueError, "missing box"):
+            node.apply(model, frame, box_lora_removed=model)
+
     def test_empty_or_zero_strength_returns_original_model(self):
         from regional_lora import MOSSBBoxRegionalLoRA
 

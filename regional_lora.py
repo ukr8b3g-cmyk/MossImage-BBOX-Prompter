@@ -1,6 +1,7 @@
 """MOSS image-token LoRA deltas, adapted from Generation3dX (MIT).
 See LICENSE-regional-lora for attribution and license.
 """
+from copy import copy
 import json
 import math
 import logging
@@ -107,6 +108,10 @@ class RegionalLoRAWrapper:
 def load_region_lora(model, key_map, lora_name, strength, region, targets, blocks):
     lora = comfy.utils.load_torch_file(folder_paths.get_full_path_or_raise("loras", lora_name), safe_load=True)
     patches = comfy.lora.load_lora(comfy.lora_convert.convert_lora(lora), key_map)
+    collect_region_patches(model, patches, lora_name, strength, region, targets, blocks)
+
+
+def collect_region_patches(model, patches, lora_name, strength, region, targets, blocks):
     matched = 0
     outside = 0
     skipped = []
@@ -126,6 +131,7 @@ def load_region_lora(model, key_map, lora_name, strength, region, targets, block
             outside += 1
             continue
         model.model.diffusion_model.get_submodule(name)
+        patch = copy(patch)  # The Core loader may feed other model branches.
         patch.multiplier = strength
         targets.setdefault(name, []).append((region, patch, part))
         matched += 1
@@ -139,34 +145,90 @@ def load_region_lora(model, key_map, lora_name, strength, region, targets, block
 
 
 
+BOX_INPUT_PREFIX = "box_lora_"
+
+
+class BoxModelInputs(dict):
+    """Legacy Comfy node schema for MODEL sockets named after saved box IDs."""
+    def __contains__(self, key):
+        return isinstance(key, str) and key.startswith(BOX_INPUT_PREFIX) and len(key) > len(BOX_INPUT_PREFIX)
+
+    def __getitem__(self, key):
+        if key in self:
+            return ("MODEL",)
+        raise KeyError(key)
+
+
+def external_lora(base, branch, label):
+    if branch is base:  # Core returns the original model at strength zero.
+        return {}, 0.0
+    if getattr(branch, "parent", None) is not base or branch.model is not base.model:
+        raise ValueError(f"{label}: connect Load LoRA (Model Only) to the same base MODEL.")
+    if (branch.object_patches.keys() != base.object_patches.keys()
+            or any(branch.object_patches[k] is not v for k, v in base.object_patches.items())):
+        raise ValueError(f"{label}: object patches cannot be applied to a box.")
+    delta = {}
+    strength = None
+    for key in base.patches.keys() | branch.patches.keys():
+        before = base.patches.get(key, ())
+        after = branch.patches.get(key, ())
+        if len(after) < len(before) or any(a is not b for a, b in zip(before, after)):
+            raise ValueError(f"{label}: inherited model patches changed.")
+        for scale, adapter, model_scale, offset, function in after[len(before):]:
+            target = (key, offset) if offset is not None else key
+            if (not math.isfinite(scale) or model_scale != 1 or function is not None
+                    or target in delta or (strength is not None and scale != strength)):
+                raise ValueError(f"{label}: expected a single standard model-only LoRA.")
+            delta[target] = adapter
+            strength = scale
+    if not delta:
+        raise ValueError(f"{label}: the external MODEL contains no matching LoRA patches.")
+    return delta, strength
+
+
 class MOSSBBoxRegionalLoRA:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"model": ("MODEL",), "framing_data": ("KREA2_ELEMENT_FRAMING_DATA",)}}
+        return {"required": {"model": ("MODEL",), "framing_data": ("KREA2_ELEMENT_FRAMING_DATA",)},
+                "optional": BoxModelInputs()}
 
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "apply"
     CATEGORY = "conditioning/MOSS"
 
-    def apply(self, model, framing_data):
+    def apply(self, model, framing_data, **external_models):
         frame = json.loads(framing_data)
         boxes, strengths, targets = [], [], {}
         key_map = None
-        for box in frame["layout"].get("boxes", []):
-            region = box.get("regionalLoRA") or {}
-            name = region.get("name")
-            strength = region.get("strength", 1.0)
-            if not name or strength == 0:
-                continue
-            if not isinstance(strength, (int, float)) or not math.isfinite(strength):
-                raise ValueError(f"Invalid LoRA strength for box {box['id']}")
-            if key_map is None:
+        layout_boxes = frame["layout"].get("boxes", [])
+        valid_inputs = {BOX_INPUT_PREFIX + str(box["id"]) for box in layout_boxes if "id" in box}
+        missing = external_models.keys() - valid_inputs
+        if missing:
+            raise ValueError(f"Regional LoRA: disconnect the input for the missing box: {sorted(missing)[0]}")
+        for box in layout_boxes:
+            socket = BOX_INPUT_PREFIX + str(box.get("id", ""))
+            if socket in external_models:
+                patches, strength = external_lora(model, external_models[socket], socket)
+                if strength == 0:
+                    continue
                 if not isinstance(model.model, comfy.model_base.MOSSImage):
                     raise ValueError("MOSS BBOX Regional LoRA requires a MOSS-Image model.")
-                key_map = comfy.lora.model_lora_keys_unet(model.model, {})
-            if not folder_paths.get_full_path("loras", name):
-                raise ValueError(f"Box {box['slot']} ({box['id']}): LoRA file missing: {name}")
-            load_region_lora(model, key_map, name, strength, len(boxes), targets, "layers.")
+                collect_region_patches(model, patches, socket, strength, len(boxes), targets, "layers.")
+            else:
+                region = box.get("regionalLoRA") or {}
+                name = region.get("name")
+                strength = region.get("strength", 1.0)
+                if not name or strength == 0:
+                    continue
+                if not isinstance(strength, (int, float)) or not math.isfinite(strength):
+                    raise ValueError(f"Invalid LoRA strength for box {box['id']}")
+                if key_map is None:
+                    if not isinstance(model.model, comfy.model_base.MOSSImage):
+                        raise ValueError("MOSS BBOX Regional LoRA requires a MOSS-Image model.")
+                    key_map = comfy.lora.model_lora_keys_unet(model.model, {})
+                if not folder_paths.get_full_path("loras", name):
+                    raise ValueError(f"Box {box['slot']} ({box['id']}): LoRA file missing: {name}")
+                load_region_lora(model, key_map, name, strength, len(boxes), targets, "layers.")
             y0, y1 = sorted((box["y1"], box["y2"]))
             x0, x1 = sorted((box["x1"], box["x2"]))
             h, w = frame["height"], frame["width"]

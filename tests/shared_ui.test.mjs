@@ -590,11 +590,11 @@ function canvasLayoutHarness(raw, previousRaw = raw) {
     const end = controlsSource.indexOf("\n  }", start);
     return controlsSource.slice(start, end + 4);
   }).join("\n");
-  const bindings = { ...helpers, app, node, widgets, state, controls: {}, notifyBoxEdit() {},
+  const bindings = { ...helpers, app, node, widgets, state, controls: {}, notifyBoxEdit() {}, scheduleBoxInputs() {},
     externalPreviewSize: { width: null, height: null }, localStorage: { setItem() {} },
     CANVAS_GRID_KEY: "grid", CANVAS_LANGUAGE_KEY: "language" };
   const actions = new Function(...Object.keys(bindings),
-    `let isHydrating = false, historyState = null;\n${functions}\nreturn { sync, restoreCanvasLayout };`)
+    `let isHydrating = false, historyState = null, boxPortSignature;\n${functions}\nreturn { sync, restoreCanvasLayout };`)
     (...Object.values(bindings));
   helpers.installNodePersistenceHooks(node, actions.sync, helpers.CANVAS_WIDGETS, "k2cfCanvas");
   const save = () => { const data = { properties: structuredClone(node.properties) }; node.onSerialize(data); return data; };

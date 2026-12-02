@@ -2,13 +2,14 @@
 // Copyright (c) 2026 ukr8b3g-cmyk. MIT; see LICENSE and NOTICE.md.
 
 import { FOCUS_OPTIONS, normalizeFocus, localizeCameraSelect, presetFocus } from "./camera_options.mjs?v=20261027-simple4";
+import { addBoxInputControl, scheduleBoxInputs } from "./box_lora_inputs.mjs?v=20261202-direct-box-input";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { mountCanvasReference } from "./canvas_reference.mjs?v=20261027-simple4";
 import { bindHelp } from "./help.mjs?v=1.0.11";
 import { mountTextStyle } from "./text_style.mjs?v=20261028-palette1";
 import { openLayoutImport } from "./layout_import.mjs?v=20261027-simple4";
-import { mountBoxPrompts, notifyBoxEdit, BOX_PROMPT_HEIGHTS, mountCardOptions } from "./box_prompts.mjs?v=20261201-analysis-history";
+import { mountBoxPrompts, notifyBoxEdit, BOX_PROMPT_HEIGHTS, mountCardOptions } from "./box_prompts.mjs?v=20261202-direct-box-input";
 import { mountBoxSelectionMenu } from "./box_selection.mjs?v=20261103-analysis1";
 import {analysisStatus,requestAnalysis} from './reference_analysis.mjs?v=20261201-analysis-history';
 import { createCanvasHistory, nextOverlappingBox, snapBoxToGuides, resizeBoxWithAspect, moveBoxSelection, arrangeBoxes } from "./canvas_editing.mjs?v=20261027-simple4";
@@ -1373,6 +1374,7 @@ function setupCanvasNode(node) {
       '{"sets":[],"selected":""}'
     ]);
   }
+  let boxPortSignature;
   let isHydrating = false;
   node.__k2cfApplyConfiguredValues = (values) => applyConfiguredValuesToWidgets(node, CANVAS_WIDGETS, values);
   applyConfiguredValuesToWidgets(node, CANVAS_WIDGETS, configuredValues);
@@ -1481,6 +1483,11 @@ function setupCanvasNode(node) {
       history.record(historyState, next);
       historyState = next;
       updateHistoryButtons();
+    }
+    const ports = JSON.stringify(state.boxes.map(box => [box.id, box.slot]));
+    if (boxPortSignature !== ports) {
+      boxPortSignature = ports;
+      scheduleBoxInputs(node.graph);
     }
     if (!changed) return;
     try { app.graph?.setDirtyCanvas?.(true, true); } catch (_) {}
@@ -2014,6 +2021,7 @@ function setupCanvasNode(node) {
   node.onConnectionsChange = function() {
     const result = oldConnectionsChange?.apply(this, arguments);
     requestAnimationFrame(updateExternalSizeStatus);
+    scheduleBoxInputs(node.graph);
     notifyBoxEdit(node);
     return result;
   };
@@ -2562,7 +2570,9 @@ function setupCanvasNode(node) {
     const apply=document.createElement("button"); apply.textContent=ja?"適用":"Apply";apply.disabled=true;
     const cancel=document.createElement("button");cancel.type="button";cancel.textContent=ja?"閉じる":"Close";
     cancel.onclick=()=>dialog.close();
-    form.append(title,name,label,apply,cancel);dialog.append(form);document.body.append(dialog);
+    dialog.append(form);form.append(title,name,label);
+    addBoxInputControl(form,node,box,state.boxes,ja);
+    form.append(apply,cancel);document.body.append(dialog);
     dialog.onclose=()=>dialog.remove();dialog.showModal();
     form.onsubmit=e=>{
       e.preventDefault();

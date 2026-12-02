@@ -1,8 +1,9 @@
+import { scheduleBoxInputs } from "./box_lora_inputs.mjs?v=20261202-direct-box-input";
 import { normalizeFocus } from "./camera_options.mjs?v=20261027-simple4";
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { installAnalysisRequests } from "./analysis_requests.mjs?v=20261115-perf1";
-import { installControls } from "./moss_controls.mjs?v=20261201-analysis-history";
+import { installControls } from "./moss_controls.mjs?v=20261202-direct-box-input";
 import { installTextLink } from "./external_text.mjs?v=20261115-perf1";
 import { helpText } from "./help.mjs?v=1.0.11";
 
@@ -155,8 +156,21 @@ let analysisRequests;
 app.registerExtension({
   name: "moss.bbox.shared-ui.v1",
   setup() { analysisRequests=installAnalysisRequests(app,api); },
+  afterConfigureGraph() { scheduleBoxInputs(app.graph); },
   beforeConfigureGraph() { analysisRequests?.reset(); },
   beforeRegisterNodeDef(nodeType, nodeData) {
+    if (nodeData.name === "MOSSBBoxRegionalLoRA") {
+      const connected = nodeType.prototype.onConnectionsChange;
+      nodeType.prototype.onConnectionsChange = function (direction, slot, ...args) {
+        const result = connected?.call(this, direction, slot, ...args);
+        if (direction === 1 && this.inputs?.[slot]?.name === "framing_data") scheduleBoxInputs(this.graph);
+        if (direction === 1 && this.inputs?.[slot]?.name.startsWith("box_lora_")) {
+          document.dispatchEvent(new CustomEvent("moss-bbox-edit", {detail: this}));
+        }
+        return result;
+      };
+      return;
+    }
     if(['MOSSBBoxTextLink','MOSSBBoxImageAnalysis'].includes(nodeData.name)){installTextLink(nodeType,app);return;}
     if (nodeData.name === "MOSSFromKrea2") {
       const created = nodeType.prototype.onNodeCreated;
