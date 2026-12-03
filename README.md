@@ -25,6 +25,12 @@ Extract the V2 ZIP and open `examples/MOSS_BBOX_Canvas_V2.json`. Upload/select t
 
 ## Per-box LoRA and image analysis before Run
 
+**External LoRA (main branch)** · [Download the wired RED/BLUE workflow (JSON)](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/raw/b738bf23491947fb3f02713dfb4f59bd653786ae/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
+
+Open the JSON. In the two **Load LoRA (Model Only)** nodes, select your local LoRA for **RED in the upper loader** and **BLUE in the lower loader**. Both are already connected. The **Power Lora Loader** above them is for a shared acceleration LoRA.
+
+![Two model-only loaders connected to RED · LoRA and BLUE · LoRA below the shared acceleration loader](docs/images/external-red-blue-lora.png)
+
 Right-click a box in **MOSS BBOX Canvas** to open **LoRA settings** or **Analyze image**.
 
 ![RED box context menu with LoRA settings and Analyze image](docs/images/v21-box-actions.png)

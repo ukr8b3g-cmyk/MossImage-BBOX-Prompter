@@ -23,6 +23,12 @@ V2 ZIPを展開し、`examples/MOSS_BBOX_Canvas_V2.json`を開きます。**Load
 
 ## 枠ごとのLoRAとRun前の画像解析
 
+**外部LoRA（main版）** · [RED・BLUE配線済みワークフローをダウンロード（JSON）](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/raw/b738bf23491947fb3f02713dfb4f59bd653786ae/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
+
+JSONを開き、配線済みの2つの **Load LoRA (Model Only)** で手元のLoRAを選びます。**上段がRED用、下段がBLUE用**です。その上の **Power Lora Loader** は全体に効く高速化LoRA用です。
+
+![共通の高速化ローダーの下で、上段がRED・LoRA端子、下段がBLUE・LoRA端子につながっている例](docs/images/external-red-blue-lora.png)
+
 **MOSS BBOX Canvas**の枠を右クリックすると、**LoRA設定**と**画像解析**を選べます。
 
 ![RED枠の右クリックメニューにあるLoRA設定と画像解析](docs/images/v21-box-actions.png)
