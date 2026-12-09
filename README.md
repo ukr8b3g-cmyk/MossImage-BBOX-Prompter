@@ -10,6 +10,8 @@ Place Character, Object and Text boxes in **Canvas**, write per-box prompts in *
 - **External LoRA** connects ComfyUI's **Load LoRA (Model Only)** to individual boxes.
 - **Image analysis retry** becomes available again after a failed analysis is found in ComfyUI's history.
 
+![Load Image and SnapRef Moss (Advanced) on the left, with the RED box on MOSS BBOX Canvas on the right](docs/images/v22-snapref-reference-inputs.png)
+
 ## Install and choose a workflow
 
 1. In **ComfyUI-Manager → Install via Git URL**, use the [MOSS BBOX Prompter repository](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter). For a manual install, run this from `ComfyUI/custom_nodes/`.
