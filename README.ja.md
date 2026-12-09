@@ -1,6 +1,6 @@
 # MOSS BBOX Prompter
 
-[English](README.md) | **日本語** · **v2.2.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.2.0)
+[English](README.md) | **日本語** · **v2.2.1** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.2.1)
 
 **Canvas**で人物・物体・文字の枠を配置し、**Prompter**で枠ごとの文章を入力します。両方を**Export**につなぐと、MOSS-Image用のプロンプトを生成できます。
 
@@ -25,9 +25,9 @@ Gitで導入済みの場合は、拡張フォルダーで `git pull --ff-only` �
 
 | ワークフロー | ダウンロード | 用途 |
 | --- | --- | --- |
-| V2 SnapRef | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_V2_SnapRef.json) | 画像参照と枠ごとのプロンプト |
-| V2 標準 | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.json) | 枠ごとのプロンプトと任意の画像解析 |
-| V2 セット | [2本のワークフローと参照画像のZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.zip) | 展開後、`examples/` 内のJSONを開く |
+| V2 SnapRef | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.1/MOSS_BBOX_V2_SnapRef.json) | 画像参照と枠ごとのプロンプト |
+| V2 標準 | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.1/MOSS_BBOX_Canvas_V2.json) | 枠ごとのプロンプトと任意の画像解析 |
+| V2 セット | [2本のワークフローと参照画像のZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.1/MOSS_BBOX_Canvas_V2.zip) | 展開後、`examples/` 内のJSONを開く |
 | V1 テンプレート | [v1.0.11 Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) | 旧ワークフロー |
 
 ### 必要なモデル
@@ -54,7 +54,7 @@ SnapRefは生成全体に適用されます。**Image analysis enable** は、�
 
 ## 枠ごとのLoRAとRun前の画像解析
 
-**外部LoRA** · [RED・BLUE配線済みワークフローをダウンロード（JSON）](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.0/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
+**外部LoRA** · [RED・BLUE配線済みワークフローをダウンロード（JSON）](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.1/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
 
 JSONを開き、配線済みの2つの **Load LoRA (Model Only)** で手元のLoRAを選びます。**上段がRED用、下段がBLUE用**です。その上の **Power Lora Loader** は全体に効く高速化LoRA用です。DoRAは枠別LoRAでは未対応です。
 

@@ -1,6 +1,6 @@
 # MOSS BBOX Prompter
 
-**English** | [日本語](README.ja.md) · **v2.2.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.2.0)
+**English** | [日本語](README.ja.md) · **v2.2.1** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.2.1)
 
 Place Character, Object and Text boxes in **Canvas**, write per-box prompts in **Prompter**, and send both to **Export** for MOSS-Image.
 
@@ -27,9 +27,9 @@ Already installed from Git? Run `git pull --ff-only` in the extension folder, th
 
 | Workflow | Download | Use |
 | --- | --- | --- |
-| V2 SnapRef | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_V2_SnapRef.json) | Image reference and BBOX prompts. |
-| V2 standard | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.json) | BBOX prompts with optional image-to-text analysis. |
-| V2 bundle | [ZIP with both workflows and a reference image](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.zip) | Extract the ZIP and open a JSON in `examples/`. |
+| V2 SnapRef | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.1/MOSS_BBOX_V2_SnapRef.json) | Image reference and BBOX prompts. |
+| V2 standard | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.1/MOSS_BBOX_Canvas_V2.json) | BBOX prompts with optional image-to-text analysis. |
+| V2 bundle | [ZIP with both workflows and a reference image](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.1/MOSS_BBOX_Canvas_V2.zip) | Extract the ZIP and open a JSON in `examples/`. |
 | V1 template | [v1.0.11 release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) | Previous workflow. |
 
 ### Model files
@@ -56,7 +56,7 @@ SnapRef guides the whole generation. **Image analysis enable** writes a descript
 
 ## Per-box LoRA and image analysis before Run
 
-**External LoRA** · [Download the wired RED/BLUE workflow (JSON)](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.0/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
+**External LoRA** · [Download the wired RED/BLUE workflow (JSON)](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.1/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
 
 Open the JSON. In the two **Load LoRA (Model Only)** nodes, select your local LoRA for **RED in the upper loader** and **BLUE in the lower loader**. Both are already connected. The **Power Lora Loader** above them is for a shared acceleration LoRA. Per-box LoRA does not support DoRA.
 
