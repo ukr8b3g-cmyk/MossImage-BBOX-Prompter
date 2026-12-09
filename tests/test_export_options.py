@@ -323,6 +323,7 @@ class ExportOptionsTests(unittest.TestCase):
             ui = {node["type"]: node for node in workflow["nodes"] + nested}
             implementations = (previous, package)
             if path.name in ("MOSS_BBOX_Template.json", "MOSS_BBOX_Canvas_V2.json",
+                             "MOSS_BBOX_V2_SnapRef.json",
                              "MOSS_BBOX_External_Text_Blank.json", "MOSS_BBOX_Reference_Analysis_Blank.json"):
                 # This example uses ID prompts introduced after the legacy reference.
                 baseline = os.environ.get("MOSS_FOCUS_BEFORE_ROOT")

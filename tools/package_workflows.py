@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOWS = ["MOSS_BBOX_Canvas_V2.json"]
+WORKFLOWS = ["MOSS_BBOX_Canvas_V2.json", "MOSS_BBOX_V2_SnapRef.json"]
 
 
 def package(output: Path) -> list[Path]:

@@ -1,31 +1,60 @@
 # MOSS BBOX Prompter
 
-**English** | [日本語](README.ja.md) · **v2.1.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.1.0)
-<img width="1789" height="741" alt="{EBFA18EE-0E04-416C-A085-46EEBC310FFD}" src="https://github.com/user-attachments/assets/a9736fd8-202e-40e0-b12a-c83cd5ba8fd1" />
+**English** | [日本語](README.ja.md) · **v2.2.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.2.0)
 
+Place Character, Object and Text boxes in **Canvas**, write per-box prompts in **Prompter**, and send both to **Export** for MOSS-Image.
 
-Arrange colored boxes in ComfyUI and write a prompt for each character, object or text area. **Canvas** defines placement and **Prompter** supplies words; connect both to the same **Export** to build the MOSS-Image prompt.
+## What's new in v2.2.0
 
-Seven colors, multiple boxes of the same color, Angle/Framing/Focus, dialogue styles, reference images and Undo/Redo are included. V2 adds **reference-image analysis → automatic box text → editing after OFF**, while retaining V1 workflows and saved settings.
+- **SnapRef** generates from 1–4 pictures of the same character. Set the pose and composition with the prompt and Canvas.
+- **External LoRA** connects ComfyUI's **Load LoRA (Model Only)** to individual boxes.
+- **Image analysis retry** becomes available again after a failed analysis is found in ComfyUI's history.
 
-v2.1.0 adds per-box LoRA settings and lets you review image analysis before Run.
+## Install and choose a workflow
 
-## Install and open a workflow
+1. In **ComfyUI-Manager → Install via Git URL**, use the [MOSS BBOX Prompter repository](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter). For a manual install, run this from `ComfyUI/custom_nodes/`.
 
-1. In **ComfyUI-Manager → Install via Git URL**, enter [this repository](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter).
-2. Save your work, finish running jobs, restart ComfyUI normally, then press **Ctrl+F5**. Use a ComfyUI version with MOSS-Image support.
-3. Load a workflow below and select your installed model, TE, VAE and LoRA files. The V2 template needs [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) and Core Generate Text / If/Else Switch / Seed nodes. No separate Krea2 installation is required.
+   ```sh
+   git clone https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter.git
+   ```
+
+2. Install [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) for **Power Lora Loader**. For the SnapRef workflow, extract the [SnapRef source ZIP](https://github.com/ArcAnima/SnapRef/archive/refs/heads/main.zip) and copy the entire `comfyui_nodes/snapref_moss/` folder into `ComfyUI/custom_nodes/`.
+3. Place the model files below. Restart ComfyUI and refresh the browser. SnapRef requires ComfyUI **0.43.0+**. This workflow was tested on **0.47.0**.
+
+Already installed from Git? Run `git pull --ff-only` in the extension folder, then restart ComfyUI and refresh the browser.
 
 | Workflow | Download | Use |
 | --- | --- | --- |
-| **V2 · 2.1.0** | [ZIP with reference image](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.1.0/MOSS_BBOX_Canvas_V2.zip) / [JSON](examples/MOSS_BBOX_Canvas_V2.json) | Current template. Analysis starts OFF; ordinary prompting works as before. |
-| V1 · 1.0.11 | [Previous release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) / [Template JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v1.0.11/MOSS_BBOX_Template.json) | Previous setup. Older release history is retained. |
+| V2 SnapRef | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_V2_SnapRef.json) | Image reference and BBOX prompts. |
+| V2 standard | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.json) | BBOX prompts with optional image-to-text analysis. |
+| V2 bundle | [ZIP with both workflows and a reference image](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.zip) | Extract the ZIP and open a JSON in `examples/`. |
+| V1 template | [v1.0.11 release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) | Previous workflow. |
 
-Extract the V2 ZIP and open `examples/MOSS_BBOX_Canvas_V2.json`. Upload/select the included `ed6c61ad22695e639fb4b5b75fd2b931.webp` in **Load Image**, or use your own reference. The template starts with blank prompts and file selections.
+### Model files
+
+Paths are relative to `ComfyUI/`. These are the files selected in the SnapRef workflow.
+
+| Component | Download | Destination |
+| --- | --- | --- |
+| MOSS-Image SFT INT8 | [moss_image_sft_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors) | `models/diffusion_models/MOSS-Image/` |
+| Text encoder (CLIP) | [qwen3.5_9b_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors) | `models/text_encoders/` |
+| VAE | [full_encoder_small_decoder.safetensors](https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors) | `models/vae/` |
+| 8-step LoRA | [8-steps-dmd2-lora.safetensors](https://huggingface.co/lodestones/Kromoss/resolve/main/8-steps-dmd2-lora.safetensors) | `models/loras/moss_image/` |
+| SnapRef adapter | [snapref_moss_v1_pre1.safetensors](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1/resolve/main/snapref_moss_v1_pre1.safetensors) | `models/snapref_moss/` |
+
+## Generate with SnapRef
+
+1. Open **MOSS_BBOX_V2_SnapRef.json** and select an image in **Load Image**. You can upload the image from the bundle or use your own.
+2. In **New Subgraph**, turn **SnapRef** ON. Leave **Image analysis enable** OFF to keep your card text editable. In **Power Lora Loader**, keep the 8-step LoRA enabled at **0.8**.
+3. Place the Character box and describe the pose, framing or scene if needed. Click **Run**. For additional views of the same character, connect **Load Image** nodes to **SnapRef Moss (Advanced)** inputs `image_2`–`image_4` and adjust each `weight` as needed.
+
+![SnapRef ON in New Subgraph, image analysis OFF, and the 8-step LoRA enabled below](docs/images/v22-snapref-controls.png)
+
+SnapRef guides the whole generation. **Image analysis enable** writes a description into the box selected by **Analysis target**. Both switches start OFF. If ComfyUI reports **Invalid input**, check the corresponding file and select it again in the dropdown.
 
 ## Per-box LoRA and image analysis before Run
 
-**External LoRA (main branch)** · [Download the wired RED/BLUE workflow (JSON)](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/raw/b738bf23491947fb3f02713dfb4f59bd653786ae/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
+**External LoRA** · [Download the wired RED/BLUE workflow (JSON)](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.0/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
 
 Open the JSON. In the two **Load LoRA (Model Only)** nodes, select your local LoRA for **RED in the upper loader** and **BLUE in the lower loader**. Both are already connected. The **Power Lora Loader** above them is for a shared acceleration LoRA.
 

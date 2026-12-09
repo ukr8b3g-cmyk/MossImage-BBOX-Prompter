@@ -89,6 +89,7 @@ class PreviewTests(unittest.TestCase):
             expected = json.loads(framing)
             dimensions = {"MOSS_BBOX_Canvas_V2.json": (1024, 1344),
                           "MOSS_BBOX_V2_RED_BLUE_External_LoRA.json": (1024, 1344),
+                          "MOSS_BBOX_V2_SnapRef.json": (1024, 1344),
                           "MOSS_BBOX_Standard.json": (880, 1184),
                           "MOSS_BBOX_External_Text_Blank.json": (896, 1184),
                           "MOSS_BBOX_Reference_Analysis_Blank.json": (896, 1184),

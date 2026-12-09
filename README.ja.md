@@ -1,29 +1,60 @@
 # MOSS BBOX Prompter
 
-[English](README.md) | **日本語** · **v2.1.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.1.0)
+[English](README.md) | **日本語** · **v2.2.0** · [Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.2.0)
 
-ComfyUIで色付きの枠を配置し、人物・物体・文字のプロンプトを枠ごとに指定します。配置は**Canvas**、文章は**Prompter**で指定し、両方を同じ**Export**へ接続してMOSS-Image用のプロンプトにまとめます。
+**Canvas**で人物・物体・文字の枠を配置し、**Prompter**で枠ごとの文章を入力します。両方を**Export**につなぐと、MOSS-Image用のプロンプトを生成できます。
 
-7色・同色の複数枠、Angle／Framing／Focus、吹き出し、参照画像、Undo／Redoに対応。V2では**参照画像の解析 → 枠へ自動入力 → OFF後に編集**を追加し、V1のWorkflow・保存設定も維持しています。
+## v2.2.0の変更点
 
-v2.1.0では枠ごとのLoRAと、Run前に画像解析の候補を確認する操作を追加しました。
+- **SnapRef**。同じ人物の画像1〜4枚を参照して生成できます。ポーズや構図は文章とCanvasで指定します。
+- **外部LoRA**。標準の **Load LoRA (Model Only)** を枠ごとに接続できます。
+- **画像解析の再試行**。解析に失敗した場合、ComfyUIの履歴からエラーを検出すると再解析できます。
 
-## 導入とWorkflow
+## インストールとワークフロー
 
-1. **ComfyUI-Manager → Install via Git URL**へ[このリポジトリ](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter)のURLを入力します。
-2. 作業を保存し、実行中の処理が終わってからComfyUIを通常再起動し、**Ctrl+F5**で更新します。MOSS-Image対応のComfyUIが必要です。
-3. 下のWorkflowを読み込み、モデル・TE・VAE・LoRAを手元のファイルに合わせます。V2テンプレートには[rgthree-comfy](https://github.com/rgthree/rgthree-comfy)とCoreのGenerate Text／If/Else Switch／Seedが必要です。Krea2の別途導入は不要です。
+1. **ComfyUI-Manager → Install via Git URL** に [MOSS BBOX Prompterのリポジトリ](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter) を指定します。手動で入れる場合は `ComfyUI/custom_nodes/` で次を実行します。
 
-| Workflow | ダウンロード | 用途 |
+   ```sh
+   git clone https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter.git
+   ```
+
+2. **Power Lora Loader** 用に [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) を入れます。SnapRefを使う場合は [SnapRefのソースZIP](https://github.com/ArcAnima/SnapRef/archive/refs/heads/main.zip) を展開し、`comfyui_nodes/snapref_moss/` フォルダーごと `ComfyUI/custom_nodes/` にコピーします。
+3. 下の表どおりにモデルを配置し、ComfyUIを再起動してブラウザーを更新します。SnapRefは **ComfyUI 0.43.0以降**が必要です。このワークフローは **0.47.0** で確認済みです。
+
+Gitで導入済みの場合は、拡張フォルダーで `git pull --ff-only` を実行し、ComfyUIを再起動してブラウザーを更新します。
+
+| ワークフロー | ダウンロード | 用途 |
 | --- | --- | --- |
-| **V2・2.1.0** | [参照画像付きZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.1.0/MOSS_BBOX_Canvas_V2.zip) ／ [JSON](examples/MOSS_BBOX_Canvas_V2.json) | 今回のテンプレート。解析の初期値はOFFで、従来どおり手入力でも使えます。 |
-| V1・1.0.11 | [前版Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) ／ [Template JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v1.0.11/MOSS_BBOX_Template.json) | 従来の構成。過去Releaseも保持しています。 |
+| V2 SnapRef | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_V2_SnapRef.json) | 画像参照と枠ごとのプロンプト |
+| V2 標準 | [JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.json) | 枠ごとのプロンプトと任意の画像解析 |
+| V2 セット | [2本のワークフローと参照画像のZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.2.0/MOSS_BBOX_Canvas_V2.zip) | 展開後、`examples/` 内のJSONを開く |
+| V1 テンプレート | [v1.0.11 Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) | 旧ワークフロー |
 
-V2 ZIPを展開し、`examples/MOSS_BBOX_Canvas_V2.json`を開きます。**Load Image**には同梱の`ed6c61ad22695e639fb4b5b75fd2b931.webp`か自分の参照画像を選択してください。配布テンプレートのプロンプトとファイル選択は空欄です。
+### 必要なモデル
+
+配置先は `ComfyUI/` からの相対パスです。SnapRefワークフローには下のファイルを選択済みです。
+
+| 種類 | ダウンロード | 配置先 |
+| --- | --- | --- |
+| MOSS-Image SFT INT8 | [moss_image_sft_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_int8_convrot.safetensors) | `models/diffusion_models/MOSS-Image/` |
+| テキストエンコーダー（CLIP） | [qwen3.5_9b_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors) | `models/text_encoders/` |
+| VAE | [full_encoder_small_decoder.safetensors](https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors) | `models/vae/` |
+| 8ステップ用LoRA | [8-steps-dmd2-lora.safetensors](https://huggingface.co/lodestones/Kromoss/resolve/main/8-steps-dmd2-lora.safetensors) | `models/loras/moss_image/` |
+| SnapRefアダプター | [snapref_moss_v1_pre1.safetensors](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-PRE1/resolve/main/snapref_moss_v1_pre1.safetensors) | `models/snapref_moss/` |
+
+## SnapRefで画像参照
+
+1. **MOSS_BBOX_V2_SnapRef.json** を開き、**Load Image** で参照画像を選びます。ZIPの同梱画像も使えます。
+2. **New Subgraph** で **SnapRef** をONにします。カードの本文をそのまま使う場合は **Image analysis enable** をOFFにします。**Power Lora Loader** の8ステップ用LoRAは強度 **0.8** でONにして使います。
+3. 人物枠を配置し、必要に応じてポーズ・構図・場面を入力して **Run** を押します。同じ人物の画像を増やす場合は **Load Image** を追加し、**SnapRef Moss (Advanced)** の `image_2`〜`image_4` に接続します。各画像の比重は `weight` で調整できます。
+
+![New SubgraphでSnapRefをON、画像解析をOFFにし、下のローダーで8ステップ用LoRAを有効にした画面](docs/images/v22-snapref-controls.png)
+
+SnapRefは生成全体に適用されます。**Image analysis enable** は、画像から作った説明文を **Analysis target** で指定した枠に書き込みます。両方のスイッチは初期値OFFです。**Invalid input** が出た場合は、該当ファイルの配置とドロップダウンの選択を確認してください。
 
 ## 枠ごとのLoRAとRun前の画像解析
 
-**外部LoRA（main版）** · [RED・BLUE配線済みワークフローをダウンロード（JSON）](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/raw/b738bf23491947fb3f02713dfb4f59bd653786ae/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
+**外部LoRA** · [RED・BLUE配線済みワークフローをダウンロード（JSON）](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.0/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
 
 JSONを開き、配線済みの2つの **Load LoRA (Model Only)** で手元のLoRAを選びます。**上段がRED用、下段がBLUE用**です。その上の **Power Lora Loader** は全体に効く高速化LoRA用です。
 
