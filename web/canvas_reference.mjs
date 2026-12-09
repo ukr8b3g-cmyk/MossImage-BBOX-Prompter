@@ -28,7 +28,7 @@ export function connectedReference(node) {
 export function mountCanvasReference(node, {url, redraw, fitSize, canFit, language}) {
   const element = document.createElement("div");
   element.className = "moss-k2cf-rowline";
-  element.style.cssText = "padding:3px 6px;min-height:24px;flex-wrap:wrap";
+  element.style.cssText = "padding:3px 6px;min-height:24px;flex:0 0 auto;flex-wrap:wrap";
   const toggle = document.createElement("button"), fit = document.createElement("button");
   toggle.className = fit.className = "moss-k2cf-btn";
   toggle.style.width = "106px";

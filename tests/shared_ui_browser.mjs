@@ -56,23 +56,18 @@ window.makeExternal=()=>{
 window.ready=true;
 </script>`;
 const server = createServer(async (request, response) => {
-  request.url = request.url.split("?")[0];
+  const { pathname } = new URL(request.url, "http://fixture");
   try {
     let content;
-    if (request.url === "/") content = fixture;
-    else if (request.url === "/external-krea.js" && process.env.KREA2_UI_SOURCE) content = await readFile(process.env.KREA2_UI_SOURCE);
-    else if (request.url === "/web/moss_controls.mjs") content = await readFile(resolve(root, "web/moss_controls.mjs"));
-    else if (request.url === "/web/canvas_editing.mjs") content = await readFile(resolve(root, "web/canvas_editing.mjs"));
-    else if (["/web/reference_analysis.mjs","/web/reference_analysis_graph.mjs","/web/graph_inputs.mjs"].includes(request.url)) content = await readFile(resolve(root, request.url.slice(1)));
-    else if (["/web/external_text.mjs","/web/camera_options.mjs","/web/canvas_reference.mjs","/web/text_style.mjs","/web/dialogue_options.mjs","/web/emoji_picker.mjs","/web/speech_bubble.mjs","/web/layout_import.mjs","/web/box_prompts.mjs","/web/box_selection.mjs"].includes(request.url)) content = await readFile(resolve(root, request.url.slice(1)));
-    else if (request.url === "/web/moss_shared_ui.js") content = await readFile(resolve(root, "web/moss_shared_ui.js"));
-    else if (["/web/help.mjs", "/web/moss_help.js"].includes(request.url)) content = await readFile(resolve(root, request.url.slice(1)));
-    else if (request.url === "/scripts/app.js") content = "export const app=window.comfyAPI.app.app;";
-    else if (request.url === "/scripts/api.js") content = "export const api={apiURL:path=>path};";
+    if (pathname === "/") content = fixture;
+    else if (pathname === "/external-krea.js" && process.env.KREA2_UI_SOURCE) content = await readFile(process.env.KREA2_UI_SOURCE);
+    else if (/^\/web\/[\w-]+\.m?js$/.test(pathname)) content = await readFile(resolve(root, pathname.slice(1)));
+    else if (pathname === "/scripts/app.js") content = "export const app=window.comfyAPI.app.app;";
+    else if (pathname === "/scripts/api.js") content = "export const api={apiURL:path=>path};";
     else { response.writeHead(404); response.end(); return; }
-    response.setHeader("Content-Type", request.url === "/" ? "text/html; charset=utf-8" : "text/javascript; charset=utf-8");
+    response.setHeader("Content-Type", pathname === "/" ? "text/html; charset=utf-8" : "text/javascript; charset=utf-8");
     response.end(content);
-  } catch (error) { response.writeHead(500); response.end(String(error)); }
+  } catch (error) { response.writeHead(error.code === "ENOENT" ? 404 : 500); response.end(String(error)); }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 console.log(JSON.stringify({fixture_pid:process.pid,port:server.address().port,launch:"node tests/shared_ui_browser.mjs",gpu:false}));

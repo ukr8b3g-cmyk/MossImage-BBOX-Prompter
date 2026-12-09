@@ -6,7 +6,7 @@
 
 [English](REFERENCE.md) | **日本語**
 
-**GitHub最新版：2.0.0（V2）** — [Release・Workflowダウンロード](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.0.0) ・ [Comfy Registry](https://registry.comfy.org/nodes/mossimage-bbox-prompter)
+[GitHub最新版・ワークフロー](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/latest) ・ [Comfy Registry](https://registry.comfy.org/nodes/mossimage-bbox-prompter)
 
 **V2の追加機能：** 参照画像の解析、対象枠への自動保存、OFF後の編集、Auto対象、解析設定の表示。V1との互換性を維持します。
 
@@ -80,11 +80,11 @@ MOSS-Image対応のComfyUIと、使用するモデル・CLIP・VAEが必要で�
 
 ## V2テンプレートと使い方
 
-配布案内は次の2系統です。V2のZIPには今回のWorkflowだけを収録し、V1のWorkflowは混在させません。過去のRelease履歴は保持します。
+V2のZIPには標準ワークフロー、SnapRefワークフロー、参照画像を収録しています。
 
 | 版 | ダウンロード | 用途 |
 | --- | --- | --- |
-| **V2・2.0.0** | [V2 ZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.0.0/MOSS_BBOX_Canvas_V2.zip) ／ [Workflow JSON](../examples/MOSS_BBOX_Canvas_V2.json) | 参照画像の解析を組み込んだ今回のテンプレート。 |
+| **V2** | [ダウンロードと導入手順](../README.ja.md#インストールとワークフロー) ／ [標準ワークフローJSON](../examples/MOSS_BBOX_Canvas_V2.json) | 画像解析付きの標準ワークフローとSnapRefワークフロー。 |
 | V1・1.0.11 | [前版Release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) ／ [前版Template JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v1.0.11/MOSS_BBOX_Template.json) | 従来の構成を使う場合。 |
 
 V2 ZIPを展開し、`examples/MOSS_BBOX_Canvas_V2.json`をComfyUIへ読み込みます。Load Imageには同梱の`ed6c61ad22695e639fb4b5b75fd2b931.webp`をアップロード・選択してください。モデル・TE・VAE・LoRAのファイル名はインストール済みのものへ合わせます。テンプレートのPower Lora Loaderには[rgthree-comfy](https://github.com/rgthree/rgthree-comfy)が必要です。CoreのGenerate Text／If/Else Switch／Seedが使えるMOSS対応ComfyUIを使用してください。

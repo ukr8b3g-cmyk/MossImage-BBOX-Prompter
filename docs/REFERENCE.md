@@ -6,7 +6,7 @@
 
 **English** | [日本語](REFERENCE.ja.md)
 
-**Latest GitHub release: 2.0.0 (V2)** — [Release and workflows](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v2.0.0) · [Comfy Registry](https://registry.comfy.org/nodes/mossimage-bbox-prompter)
+[Latest GitHub release and workflows](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/latest) · [Comfy Registry](https://registry.comfy.org/nodes/mossimage-bbox-prompter)
 
 **New in V2:** reference-image analysis, automatic box-text saving, editing after OFF, Auto targets and visible analysis settings. V1 compatibility is retained.
 
@@ -112,11 +112,11 @@ A normal Text Link preserves saved manual text in Canvas and never overwrites it
 
 ## V2 template and usage
 
-Downloads are presented in two versions. The V2 ZIP contains the new workflow only; V1 workflows are not mixed into it. Older release history is retained.
+The V2 ZIP contains the standard workflow, the SnapRef workflow, and a reference image.
 
 | Version | Download | Use |
 | --- | --- | --- |
-| **V2 · 2.0.0** | [V2 ZIP](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v2.0.0/MOSS_BBOX_Canvas_V2.zip) / [Workflow JSON](../examples/MOSS_BBOX_Canvas_V2.json) | Current template with reference-image analysis. |
+| **V2** | [Downloads and setup](../README.md#install-and-choose-a-workflow) / [Standard workflow JSON](../examples/MOSS_BBOX_Canvas_V2.json) | Standard workflow with optional image analysis, or the SnapRef workflow. |
 | V1 · 1.0.11 | [Previous release](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/tag/v1.0.11) / [Previous Template JSON](https://github.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/releases/download/v1.0.11/MOSS_BBOX_Template.json) | Previous generation setup. |
 
 Extract the V2 ZIP and load `examples/MOSS_BBOX_Canvas_V2.json` in ComfyUI. Upload/select the included `ed6c61ad22695e639fb4b5b75fd2b931.webp` in Load Image. Select your installed model, TE, VAE and LoRA files. The template's Power Lora Loader requires [rgthree-comfy](https://github.com/rgthree/rgthree-comfy). Use a MOSS-capable ComfyUI with Core Generate Text, If/Else Switch and Seed nodes.

@@ -119,6 +119,12 @@ def collect_region_patches(model, patches, lora_name, strength, region, targets,
         if not isinstance(patch, ADDITIVE_ADAPTERS):
             skipped.append(target)
             continue
+        # ComfyUI's additive LoRA forward path omits the DoRA magnitude at weights[4].
+        if isinstance(patch, comfy.weight_adapter.LoRAAdapter) and patch.weights[4] is not None:
+            raise ValueError(
+                f"Regional LoRA: '{lora_name}' uses DoRA. Per-box LoRA does not support DoRA. "
+                "Choose a regular LoRA for this box."
+            )
         weight_key, part = (target[0], target[1]) if isinstance(target, tuple) else (target, None)
         if part is not None:
             dim, offset, size = part[:3]

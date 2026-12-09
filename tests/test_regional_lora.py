@@ -24,6 +24,27 @@ class RegionalLoRATests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same base MODEL"):
             external_lora(base, branch, "RED")
 
+    def test_per_box_adapter_rejects_dora_but_accepts_ordinary_lora(self):
+        from types import SimpleNamespace
+
+        import torch
+        from comfy.weight_adapter import LoRAAdapter
+
+        from regional_lora import collect_region_patches
+
+        diffusion = torch.nn.Module()
+        diffusion.layers = torch.nn.ModuleList([torch.nn.Linear(2, 2, bias=False)])
+        model = SimpleNamespace(model=SimpleNamespace(diffusion_model=diffusion))
+        key = "diffusion_model.layers.0.weight"
+        weights = (torch.ones(2, 1), torch.ones(1, 2), None, None)
+        ordinary = LoRAAdapter(set(), (*weights, None, None))
+        dora = LoRAAdapter(set(), (*weights, torch.ones(2, 1), None))
+        targets = {}
+        collect_region_patches(model, {key: ordinary}, "ordinary", 1.0, 0, targets, "layers.")
+        self.assertIn("layers.0", targets)
+        with self.assertRaisesRegex(ValueError, "Per-box LoRA does not support DoRA"):
+            collect_region_patches(model, {key: dora}, "dora", 1.0, 0, {}, "layers.")
+
     def test_external_zero_suppresses_saved_file_for_one_run(self):
         from regional_lora import MOSSBBoxRegionalLoRA
 

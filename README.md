@@ -58,7 +58,7 @@ SnapRef guides the whole generation. **Image analysis enable** writes a descript
 
 **External LoRA** · [Download the wired RED/BLUE workflow (JSON)](https://raw.githubusercontent.com/ukr8b3g-cmyk/MossImage-BBOX-Prompter/v2.2.0/examples/MOSS_BBOX_V2_RED_BLUE_External_LoRA.json)
 
-Open the JSON. In the two **Load LoRA (Model Only)** nodes, select your local LoRA for **RED in the upper loader** and **BLUE in the lower loader**. Both are already connected. The **Power Lora Loader** above them is for a shared acceleration LoRA.
+Open the JSON. In the two **Load LoRA (Model Only)** nodes, select your local LoRA for **RED in the upper loader** and **BLUE in the lower loader**. Both are already connected. The **Power Lora Loader** above them is for a shared acceleration LoRA. Per-box LoRA does not support DoRA.
 
 ![Two model-only loaders connected to RED · LoRA and BLUE · LoRA below the shared acceleration loader](docs/images/external-red-blue-lora.png)
 
