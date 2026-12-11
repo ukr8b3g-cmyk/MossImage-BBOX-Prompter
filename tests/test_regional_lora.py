@@ -24,26 +24,66 @@ class RegionalLoRATests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "same base MODEL"):
             external_lora(base, branch, "RED")
 
-    def test_per_box_adapter_rejects_dora_but_accepts_ordinary_lora(self):
+    def test_per_box_adapters_validate_dora_for_file_and_external_model(self):
         from types import SimpleNamespace
+        from unittest.mock import patch
 
         import torch
-        from comfy.weight_adapter import LoRAAdapter
+        from comfy.weight_adapter import LoHaAdapter, LoKrAdapter, LoRAAdapter
 
-        from regional_lora import collect_region_patches
+        from regional_lora import external_lora, collect_region_patches, load_region_lora
 
         diffusion = torch.nn.Module()
         diffusion.layers = torch.nn.ModuleList([torch.nn.Linear(2, 2, bias=False)])
-        model = SimpleNamespace(model=SimpleNamespace(diffusion_model=diffusion))
+        model = SimpleNamespace(
+            model=SimpleNamespace(diffusion_model=diffusion), object_patches={}, patches={},
+        )
         key = "diffusion_model.layers.0.weight"
-        weights = (torch.ones(2, 1), torch.ones(1, 2), None, None)
-        ordinary = LoRAAdapter(set(), (*weights, None, None))
-        dora = LoRAAdapter(set(), (*weights, torch.ones(2, 1), None))
-        targets = {}
-        collect_region_patches(model, {key: ordinary}, "ordinary", 1.0, 0, targets, "layers.")
-        self.assertIn("layers.0", targets)
-        with self.assertRaisesRegex(ValueError, "Per-box LoRA does not support DoRA"):
-            collect_region_patches(model, {key: dora}, "dora", 1.0, 0, {}, "layers.")
+        inherited_key = "diffusion_model.layers.1.weight"
+        up, down = torch.ones(2, 1), torch.ones(1, 2)
+        magnitude = torch.ones(2, 1)
+        model.patches[inherited_key] = [(1.0, LoRAAdapter(set(), (up, down, None, None, magnitude, None)),
+                                         1.0, None, None)]
+        formats = (
+            (LoRAAdapter, lambda dora: (up, down, None, None, dora, None)),
+            (LoHaAdapter, lambda dora: (up, down, None, up, down, None, None, dora)),
+            (LoKrAdapter, lambda dora: (up, down, None, None, None, None, None, None, dora)),
+        )
+        for adapter_type, weights in formats:
+            for dora, source in ((None, "file"), (magnitude, "file"),
+                                 (None, "external"), (magnitude, "external")):
+                with self.subTest(adapter=adapter_type.__name__, dora=dora is not None, source=source):
+                    adapter = adapter_type(set(), weights(dora))
+                    targets = {}
+                    if source == "file":
+                        with (
+                            patch("regional_lora.folder_paths.get_full_path_or_raise", return_value="fixture.safetensors"),
+                            patch("regional_lora.comfy.utils.load_torch_file", return_value={}),
+                            patch("regional_lora.comfy.lora_convert.convert_lora", return_value={}),
+                            patch("regional_lora.comfy.lora.load_lora", return_value={key: adapter}),
+                        ):
+                            if dora is None:
+                                load_region_lora(model, {}, "fixture", 0.75, 0, targets, "layers.")
+                            else:
+                                with self.assertRaisesRegex(ValueError, "Per-box LoRA does not support DoRA"):
+                                    load_region_lora(model, {}, "fixture", 0.75, 0, targets, "layers.")
+                    else:
+                        branch = SimpleNamespace(
+                            parent=model, model=model.model, object_patches={},
+                            patches={**model.patches, key: [(0.75, adapter, 1.0, None, None)]},
+                        )
+                        patches, strength = external_lora(model, branch, "RED")
+                        self.assertEqual(list(patches), [key])
+                        if dora is None:
+                            collect_region_patches(model, patches, "RED", strength, 0, targets, "layers.")
+                        else:
+                            with self.assertRaisesRegex(ValueError, "Per-box LoRA does not support DoRA"):
+                                collect_region_patches(model, patches, "RED", strength, 0, targets, "layers.")
+                    if dora is None:
+                        self.assertEqual(list(targets), ["layers.0"])
+                        self.assertEqual(targets["layers.0"][0][1].multiplier, 0.75)
+                    else:
+                        self.assertEqual(targets, {})
 
     def test_external_zero_suppresses_saved_file_for_one_run(self):
         from regional_lora import MOSSBBoxRegionalLoRA

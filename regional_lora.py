@@ -17,7 +17,12 @@ import comfy.weight_adapter
 import folder_paths
 WRAPPER_KEY = "moss_bbox_regional_lora"
 # adapters with a purely additive forward delta h(x); OFT/BOFT transform the output instead
-ADDITIVE_ADAPTERS = (comfy.weight_adapter.LoRAAdapter, comfy.weight_adapter.LoHaAdapter, comfy.weight_adapter.LoKrAdapter)
+# Core stores DoRA magnitude at a different tuple position for each adapter.
+ADDITIVE_ADAPTER_DORA_SLOTS = (
+    (comfy.weight_adapter.LoRAAdapter, 4),
+    (comfy.weight_adapter.LoHaAdapter, 7),
+    (comfy.weight_adapter.LoKrAdapter, 8),
+)
 
 
 def box_token_mask(bbox, rows, cols, h, w, feather, device):
@@ -116,11 +121,12 @@ def collect_region_patches(model, patches, lora_name, strength, region, targets,
     outside = 0
     skipped = []
     for target, patch in patches.items():
-        if not isinstance(patch, ADDITIVE_ADAPTERS):
+        dora_slot = next((slot for adapter, slot in ADDITIVE_ADAPTER_DORA_SLOTS if isinstance(patch, adapter)), None)
+        if dora_slot is None:
             skipped.append(target)
             continue
-        # ComfyUI's additive LoRA forward path omits the DoRA magnitude at weights[4].
-        if isinstance(patch, comfy.weight_adapter.LoRAAdapter) and patch.weights[4] is not None:
+        # Core's additive forward paths do not apply the DoRA magnitude.
+        if patch.weights[dora_slot] is not None:
             raise ValueError(
                 f"Regional LoRA: '{lora_name}' uses DoRA. Per-box LoRA does not support DoRA. "
                 "Choose a regular LoRA for this box."
