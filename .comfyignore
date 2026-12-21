@@ -1,0 +1,8 @@
+# Development and release files stay in GitHub, outside the Registry package.
+/.comfyignore
+/.github/
+/tests/
+/tools/
+/docs/releases/
+/TEST_REPORT.md
+/manager-entry.json

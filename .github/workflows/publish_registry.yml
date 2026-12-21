@@ -81,16 +81,23 @@ jobs:
           for path in web/*.js web/*.mjs tests/*.mjs; do
             node --check "$path"
           done
-      - name: Pack and verify tracked source
+      - name: Pack and verify Registry contents
         run: |
           comfy --skip-prompt --no-enable-telemetry node pack
           python - <<'PY'
           from pathlib import Path
           import hashlib, subprocess, zipfile
-          expected = subprocess.check_output(["git", "ls-files", "-z"]).decode().strip("\0").split("\0")
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().strip("\0").split("\0")
+          expected = {"LICENSE", "LICENSE-regional-lora", "NOTICE.md", "README.md", "README.ja.md",
+                      "pyproject.toml", "node_list.json"}
+          expected.update(p for p in tracked if ("/" not in p and p.endswith(".py"))
+                          or p.startswith(("web/", "examples/"))
+                          or (p.startswith("docs/") and not p.startswith("docs/releases/")))
           with zipfile.ZipFile("node.zip") as archive:
               assert archive.testzip() is None
-              assert set(archive.namelist()) == set(expected)
+              actual = set(archive.namelist())
+              assert actual == expected, {"missing": sorted(expected - actual), "extra": sorted(actual - expected)}
+              assert len(archive.namelist()) == len(expected), "Duplicate archive paths"
               for path in expected:
                   assert archive.read(path) == Path(path).read_bytes(), path
               workflows = sorted(p for p in archive.namelist() if p.startswith("examples/MOSS_BBOX_"))
